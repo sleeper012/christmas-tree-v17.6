@@ -1,5 +1,5 @@
 """实时粒子圣诞夜。安装 requirements.txt 后运行 python christmas.py。
-拖动旋转，单击或 Z 散开与聚合，B 切换丝带，Space 暂停，左右键跳过一幕，R 重播，F 显示帧率，Esc 退出。
+拖动旋转，单击或 Z 散开与聚合，B 切换丝带，D 切换装饰，Space 暂停，左右键跳过一幕，R 重播，F 显示帧率，Esc 退出。
 """
 import argparse
 import math
@@ -11,6 +11,7 @@ import pygame as pg
 
 # ── CONFIG 常量 ───────────────────────────────────────────────────────────
 CONFIG = dict(width=960, height=540, fps=60, cycle=30., tree=2050, ribbon=8750, silk=3300,
+              ornaments=(.064,.119,.176,.229,.289,.342,.403,.468,.521,.578,.649,.714,.775,.843),
               snow=200, seed=1225, trail=172, bloom=5)
 W, H = CONFIG['width'], CONFIG['height']
 GOLD, MILK, RED, PINE, ROSE = range(5)
@@ -27,6 +28,7 @@ class Particles:
         self.position = np.zeros((n,2),float)
         self.velocity = np.zeros_like(self.position)
         self.drag = rng.uniform(12,17,n)[:,None]
+        self.turbulence = 170
         self.life = rng.random(n)
         self.duration = rng.uniform(2.3,7,n)
         self.size = rng.choice(3,n,p=[.80,.19,.01])
@@ -44,7 +46,7 @@ class Particles:
             self.position[:] = targets
             self.color[:] = rgb
         self.age += dt
-        self.velocity += (210*(targets-self.position) + 170*noise)*dt
+        self.velocity += (210*(targets-self.position) + self.turbulence*noise)*dt
         self.velocity *= np.exp(-self.drag*dt)
         self.position += self.velocity*dt
         self.color += (rgb-self.color)*min(1.,dt*7)
@@ -73,6 +75,8 @@ class Emitter:
         self.spin = self.scatter = 0.
         self.expand = False
         self.silk_on = True
+        self.decor_on = True
+        self.decor_points = self.make_decor()
         # 金边和中间的散点各自采样，翻转时仍能看出宽窄变化。
         self.along, side, self.glint = rng.random((3,CONFIG['silk']))
         self.hem = rng.random(len(side))<.35
@@ -82,6 +86,10 @@ class Emitter:
         if key not in self.pools:
             pool = self.pools[key] = Particles(len(xy))
             pool.ray = np.column_stack([cos(pool.phase),sin(pool.phase)])*rng.uniform(25,380,len(xy))[:,None]
+            if key=='decor':
+                pool.size.fill(0)
+                pool.turbulence = 24
+                pool.drag.fill(15)
         pool = self.pools[key]
         rgb = PALETTE[color]
         if self.end and key!='snow':
@@ -119,6 +127,8 @@ class Emitter:
         self.emit('ribbon',q,np.where(self.u>.70,MILK,ROSE),
                   f*(1+.46*sin(a))*(1-.64*u)*smooth(1,3.9,t),explode*.45)
 
+        if self.decor_on:
+            self.decor(turn)
         if self.silk_on:
             self.silk(turn,explode)
         # 树心的星尘沿径向逐渐淡出
@@ -129,6 +139,42 @@ class Emitter:
         dust=np.column_stack((480+dist*cos(angle),393-276*level+.19*dist*sin(angle)))
         alpha=.34*smooth(0,.18,age)*(1-smooth(.28,1,age))*smooth(1,4,t)
         self.emit('drift',dust,np.where(seed<.5,ROSE,GOLD),alpha,explode*.5)
+
+    @staticmethod
+    def make_decor():
+        points = []
+        for i,u in enumerate(CONFIG['ornaments']):
+            flake = i in (1,3,4,6,9,11,12)
+            size = (10.5 if flake else 7.5)*(1-.34*u)
+            def dot(x,y,b=1):
+                points.append((u,x*size,y*size-14*(1-.34*u),MILK if flake else GOLD,b))
+            for y in np.linspace(1,1.9,7):
+                dot(0,y,.48)
+            if flake:
+                for a in np.arange(6)*TAU/6+.18:
+                    x,y=sin(a),cos(a)
+                    for j in np.linspace(.08,1,10):
+                        dot(x*j,y*j)
+                    for sign in [-1,1]:
+                        for j in np.linspace(.05,.26,4):
+                            dot((.5+j)*x+sign*j*y,(.5+j)*y-sign*j*x)
+            else:
+                for a in np.arange(44)*TAU/44:
+                    dot(cos(a),sin(a))
+                    dot(cos(a),.18*sin(a),.52)
+                dot(-.35,.47,1.8)
+        return np.array(points).T
+
+    def decor(self,turn):
+        u,x,y,color,b=self.decor_points
+        a=28.6*u+turn
+        r=114*(1-u)**.82
+        tilt=.105*sin(self.time*1.7+u*70)
+        xy=np.column_stack((480+r*cos(a)+x*cos(tilt)-y*sin(tilt),
+                            388-272*u+.25*r*sin(a)-x*sin(tilt)-y*cos(tilt)))
+        glow=.58+.37*np.maximum(0,cos(self.time*2.1+u*80))**16
+        power=b*glow*smooth(-.42,.36,sin(a))*smooth(3.5,5.1,self.t-u*5)
+        self.emit('decor',xy,color.astype(int),power*(1-smooth(.03,.6,self.scatter)))
 
     def silk(self, turn, explode):
         u,t = self.along,self.time
@@ -281,6 +327,7 @@ def main():
                 if anchor and math.dist(anchor,ev.pos)<6: emitter.expand=not emitter.expand
                 anchor=None
             if ev.type==pg.KEYDOWN:
+                if ev.key==pg.K_d: emitter.decor_on=not emitter.decor_on
                 if ev.key==pg.K_b: emitter.silk_on=not emitter.silk_on
                 if ev.key==pg.K_z: emitter.expand=not emitter.expand
                 if ev.key==pg.K_ESCAPE: running=False
