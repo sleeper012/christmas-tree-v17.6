@@ -5191,20 +5191,62 @@ function makeSnowfall(){
     snowfall.renderOrder=-2;
     scene.add(snowfall);
 }
+// 独立绘制金色切面与星芒，让高光变化时五角轮廓依然清晰。
+let starShine;
 function sparkle(){
-    const cv=document.createElement('canvas');cv.width=cv.height=256;
-    const ctx=cv.getContext('2d');ctx.translate(128,128);
-    let glow=ctx.createRadialGradient(0,0,1,0,0,128);
-    glow.addColorStop(0,'#ffffef');glow.addColorStop(.2,'#ffb43e97');glow.addColorStop(.55,'#f89b2522');glow.addColorStop(1,'#ff811000');
-    ctx.fillStyle=glow;ctx.fillRect(-128,-128,256,256);
-    ctx.fillStyle='#fff8d0';ctx.shadowColor='#ffc24a';ctx.shadowBlur=9;
-    ctx.beginPath();
-    for(let i=0;i<10;i++){
-        const r=i%2?24:51,a=i*Math.PI/5-Math.PI/2;ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);
+    function layer(draw,order){
+        const cv=document.createElement('canvas');cv.width=cv.height=512;
+        const c=cv.getContext('2d');c.translate(256,256);
+        draw(c);
+        const map=new THREE.CanvasTexture(cv);
+        map.colorSpace=THREE.SRGBColorSpace;
+        const sprite=new THREE.Sprite(new THREE.SpriteMaterial({
+            map,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false
+        }));
+        sprite.renderOrder=order;
+        mainGroup.add(sprite);
+        return sprite;
     }
-    ctx.fill();
-    star=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));
-    mainGroup.add(star);mainGroup.add(photoMeshGroup)
+    function glow(c,r,stops){
+        const g=c.createRadialGradient(0,0,0,0,0,r);
+        for(const [u,color] of stops)g.addColorStop(u,color);
+        c.fillStyle=g;c.fillRect(-r,-r,r*2,r*2);
+    }
+    star=layer(c=>{
+        glow(c,256,[[0,'#ffdc7cf2'],[.22,'#ffb335aa'],[.43,'#f5921e50'],[.69,'#fc842018'],[1,'#ff841000']]);
+        const points=Array.from({length:10},(_,i)=>{
+            const a=i*Math.PI/5-Math.PI/2, r=i%2?39:88;
+            return [r*Math.cos(a),r*Math.sin(a)];
+        });
+        const outline=new Path2D();
+        for(const p of points)outline.lineTo(...p);
+        outline.closePath();
+        c.lineJoin='round';c.lineWidth=6;
+        c.strokeStyle='#ffdf88';c.shadowColor='#ffb21c';c.shadowBlur=21;c.stroke(outline);
+        c.shadowBlur=0;
+        for(let i=0;i<10;i++){
+            const p=points[i],q=points[(i+1)%10],tip=i%2?q:p;
+            const gold=c.createLinearGradient(0,0,...tip);
+            gold.addColorStop(0,'#fffef3');
+            gold.addColorStop(.38,i%2?'#fff5bf':'#ffb43a');
+            gold.addColorStop(.76,i%2?'#ffe293':'#e88612');
+            gold.addColorStop(1,'#fff9d5');
+            c.fillStyle=gold;c.beginPath();c.moveTo(0,0);c.lineTo(...p);c.lineTo(...q);c.fill();
+        }
+        c.lineWidth=3.6;c.strokeStyle='#fffadb';c.stroke(outline);
+        glow(c,32,[[0,'#ffffff'],[.37,'#fffceba0'],[1,'#fffacc00']]);
+    },2);
+    starShine=layer(c=>{
+        for(let i=0;i<8;i++){
+            const r=i%2?135:(i%4?180:246),w=i%2?2:4;
+            const beam=c.createLinearGradient(0,0,0,-r);
+            beam.addColorStop(0,'#fffee636');beam.addColorStop(.32,'#ffe290b0');beam.addColorStop(1,'#ffbd4b00');
+            c.fillStyle=beam;c.beginPath();c.moveTo(-w,0);c.lineTo(0,-r);c.lineTo(w,0);c.fill();
+            c.rotate(Math.PI/4);
+        }
+        glow(c,39,[[0,'#fffffa'],[.24,'#fff1c07a'],[1,'#ffc02c00']]);
+    },3);
+    mainGroup.add(photoMeshGroup);
 }
 function listPhotos(){return particleSystem.filter(p=>!p.empty)}
 function promptPhoto(){el('file-input').click()}
@@ -5327,10 +5369,16 @@ function animate(){
     U.scatter.value=spread;U.focus.value+=((STATE.mode==='FOCUS'?.28:1)-U.focus.value)*f;
     U.treeFade.value=1-smooth(28.35,28.51,t)*.93;
     const end=smooth(27,28.5,t);
-    star.position.set(0,12.08-10.08*end,0);
-    star.material.opacity=1;star.material.rotation=.16*Math.sin(clockTime*1.1);
-    const flash=16*Math.exp(-(((t-28.54)/.24)**2));
-    star.scale.setScalar((1-spread)*((3.8+.12*Math.sin(clockTime*2))*smooth(.3,2.8,t)*(1-end)+flash));
+    const shine=.5+.5*Math.sin(clockTime*1.9);
+    const reveal=(1-spread)*smooth(.3,2.8,t)*(1-end);
+    const flash=16*Math.exp(-(((t-28.54)/.24)**2))*(1-spread);
+    star.position.set(0,12.67-10.67*end,0);
+    star.material.rotation=.043*Math.sin(clockTime*.86);
+    star.scale.setScalar((8.05+.25*shine)*reveal+flash);
+    starShine.position.copy(star.position);
+    starShine.material.rotation=.14*Math.sin(clockTime*.74);
+    starShine.material.opacity=.56+.4*shine;
+    starShine.scale.setScalar((8.9+1.3*shine)*reveal+flash);
     if(manualRotateState.x||manualRotateState.y){
         const speed=CONFIG.interaction.rotationSpeed*dt;
         STATE.rotation.x+=manualRotateState.x*speed;STATE.rotation.y+=manualRotateState.y*speed

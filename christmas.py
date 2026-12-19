@@ -288,6 +288,47 @@ class Glow:
             self.sky.set_at((int(x),int(y)),tuple(rng.uniform(.012,.26)**1.24*PALETTE[rng.choice([MILK,GOLD,ROSE])]))
         self.star=pg.Surface((150,150)).convert()
 
+        self.crown=self.make_crown()
+
+    @staticmethod
+    def make_crown():
+        # 四倍采样，按五角星切面的朝向分别着色。
+        size=448
+        mid=size//2
+        y,x=np.mgrid[-mid:mid,-mid:mid]
+        r=np.hypot(x,y)
+        glow=.47*np.exp(-(r/94)**2)+.33*np.exp(-(r/48)**2)
+        pixels=glow[:,:,None]*[255,154,38]
+        for i in range(4):
+            a=i*math.pi/4
+            beam=np.maximum(0,1-abs(x*cos(a)+y*sin(a))/3.3)*np.maximum(0,1-r/(210 if i%2==0 else 146))
+            pixels+=beam[:,:,None]*[250,210,112]
+        points=[]
+        for i in range(10):
+            a=i*math.pi/5-math.pi/2
+            length=35 if i%2 else 79
+            points.append((round(mid+length*cos(a)),round(mid+length*sin(a))))
+        mask=pg.Surface((size,size))
+        for i,p in enumerate(points):
+            pg.draw.polygon(mask,(1+i%2,0,0),[(mid,mid),p,points[(i+1)%10]])
+        faces=pg.surfarray.array3d(mask)[:,:,0].T
+        for face,gold in [(1,[255,164,37]),(2,[255,235,154])]:
+            use=faces==face
+            f=np.clip(r[use,None]/51,0,1)**.84
+            pixels[use]=(1-f)*[255,255,249]+f*gold
+        result=pg.surfarray.make_surface(np.clip(pixels,0,255).astype('uint8').transpose(1,0,2)).convert()
+        pg.draw.lines(result,(255,249,202),True,points,4)
+        return result
+
+    def draw_crown(self,e):
+        reveal=smooth(.3,2.8,e.t)*(1-e.end)*(1-e.scatter)
+        if reveal<.02:return
+        pulse=math.sin(e.time*1.9)
+        side=max(2,round((114+2*pulse)*reveal))
+        top=pg.transform.smoothscale(self.crown,(side,side))
+        top=pg.transform.rotozoom(top,2.45*math.sin(e.time*.86),1)
+        self.screen.blit(top,top.get_rect(center=(480,round(96+174*e.end))),special_flags=pg.BLEND_ADD)
+
     def starburst(self,x,y,r,rot):
         if r<.8:
             return
@@ -326,13 +367,13 @@ class Glow:
             idx=(color*3+size)*8+alpha[use]
             coords=(p.position[use]-(np.array([3,5,9])[size])[:,None]).round().astype(int)
             self.canvas.fblits(zip(map(self.bank.__getitem__,idx.tolist()),coords.tolist()),pg.BLEND_ADD)
-        self.starburst(480,105+165*emitter.end,10*smooth(2,4,t)*(1-emitter.end),t*.45)
         self.starburst(480,270,56*math.exp(-((t-28.52)/.21)**2),t*.9)
         pg.transform.smoothscale(self.canvas,self.low.get_size(),self.low)
         pg.transform.smoothscale(self.low,(W,H),self.soft)
         self.soft.fill((148,132,145),special_flags=pg.BLEND_MULT)
         self.screen.blit(self.canvas,(0,0))
         self.screen.blit(self.soft,(0,0),special_flags=pg.BLEND_ADD)
+        self.draw_crown(emitter)
         if self.title:
             self.screen.blit(self.title,(54,47))
         if t>29.45:
