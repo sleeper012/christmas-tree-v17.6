@@ -338,7 +338,7 @@ body.focused #sub,body.focused #title-container{opacity:0;pointer-events:none}
   <button id="more"><svg viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg><span>设置</span></button>
 </div>
 <div id="hand-cursor" hidden aria-hidden="true"></div><div id="photo-ring" hidden aria-hidden="true"></div>
-<div id="sub">拖动旋转 · 轻触星星挂饰添加照片</div>
+<div id="sub">轻扫拨雪 · 拖动旋转 · 轻触星星添加照片</div>
 <button id="backTree">返回圣诞树</button>
 <!-- Copyright 2018 The MaShanZheng Project Authors (https://github.com/googlefonts/mashanzheng)
 
@@ -434,7 +434,7 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
  --><div id="loader"><div class="spinner"></div><div class="loader-text">正在点亮圣诞树</div></div><div id="canvas-container"></div><div id="title-container"><h1 id="display-line1" class="title-line">Merry</h1><h1 id="display-line2" class="title-line">Christmas</h1></div><div id="ui-layer"><div id="top-right-controls"><button class="elegant-btn glass-panel" id="fs-btn" onclick="toggleFullScreen()" style="padding: 6px 12px;">⛶ 全屏显示</button><button class="elegant-btn glass-panel" id="toggle-ui-btn" onclick="toggleUI()" style="padding: 6px 12px;">👁 隐藏界面</button></div><div id="left-sidebar"><div class="top-left-panel glass-panel"><div class="ui-title-main">场景定制</div>
-                <div class="ui-title-sub">祝福语录</div><div class="control-row"><input type="text" id="input-line1" class="input-glass" placeholder="第一行文字" oninput="updateTextConfig()"><input type="text" id="input-line2" class="input-glass" placeholder="第二行文字" oninput="updateTextConfig()" style="margin-top:2px;"></div><div class="ui-title-sub">字体风格</div><select id="font-select" class="input-glass" onchange="updateTextConfig()"><option value="style1">书法韵味</option><option value="style2">古典衬线</option><option value="style3">优雅手写</option><option value="style4">艺术线条</option><option value="style5">复古重磅</option></select><div class="control-row"><div class="ui-title-sub" style="margin-top:6px;">大小 & 颜色</div><div style="display:flex; gap:8px; align-items:center;"><input type="range" min="50" max="250" value="100" id="slider-fontsize" oninput="updateTextConfig()"><input type="color" id="color-picker" value="#f5e3e5" oninput="updateTextConfig()" style="width:30px; height:20px; border:none;"></div></div><div class="ui-title-sub" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:6px; margin-top:6px;">背景音乐</div><div style="display:flex; gap:8px; margin-bottom:4px;"><button class="elegant-btn" onclick="toggleMusicPlay()" id="play-btn" style="flex:2; font-size:14px;">⏯</button><button class="elegant-btn" onclick="replayMusic()" style="flex:1; font-size:14px;">⟲</button></div><div class="control-row"><span class="control-label" style="text-align:center;">音量调节</span><input type="range" min="0" max="100" value="50" id="slider-volume" oninput="updateVolume(this.value)"></div><div class="ui-title-sub" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:6px; margin-top:6px;">粒子控制</div><div class="particle-scroll-container"><div class="control-row"><label class="control-label" for="slider-silk">星光丝带</label><input type="range" min="0" max="160" value="100" step="5" id="slider-silk"></div><div class="control-row"><label class="control-label" for="slider-charms">雪花与挂球</label><input type="range" min="0" max="160" value="100" step="5" id="slider-charms"></div><div class="control-row"><span class="control-label">装饰密度 (树)</span><input type="range" min="500" max="3000" value="2050" id="slider-tree"></div><div class="control-row"><span class="control-label">星尘密度 (背景)</span><input type="range" min="500" max="5000" value="2500" id="slider-dust"></div><div class="control-row"><label class="control-label" for="slider-snow-count">雪花数量</label><input type="range" min="0" max="3000" step="100" value="600" id="slider-snow-count" oninput="updateSnowSettings()"></div><div class="control-row"><label class="control-label" for="slider-snow-size">雪花大小</label><input type="range" min="0.05" max="0.3" step="0.01" value="0.09" id="slider-snow-size" oninput="updateSnowSettings()"></div><div class="control-row"><label class="control-label" for="slider-snow-speed">下落速度</label><input type="range" min="1.0" max="8.0" step="0.5" value="2" id="slider-snow-speed" oninput="updateSnowSpeed(this.value)"></div></div><button class="elegant-btn" style="width:100%; margin-top:8px;" onclick="applyParticleSettings()">⚡ 重置场景</button></div><div class="top-left-panel glass-panel"><div class="ui-title-main">交互中控</div><div class="ui-title-sub">形态切换</div><div class="interaction-grid"><button class="elegant-btn" style="flex:1;" onclick="setMode('TREE')">聚合 (Space)</button><button class="elegant-btn" style="flex:1;" onclick="setMode('SCATTER')">散开 (Z)</button></div><button class="elegant-btn" style="width:100%;" onclick="triggerPhotoGrab()">抓取照片 (X)</button><div class="control-row" style="margin-top:8px;"><span class="control-label">旋转速度 (散开)</span><input type="range" min="0.1" max="5.0" step="0.1" value="1.4" oninput="updateRotationSpeed(this.value)"></div><div class="direction-pad"><div></div><div class="dir-btn" onmousedown="startRotate('up')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▲</div><div></div><div class="dir-btn" onmousedown="startRotate('left')" onmouseup="stopRotate()" onmouseleave="stopRotate()">◀</div><div class="dir-btn" onclick="resetRotation()" style="font-size:10px;">●</div><div class="dir-btn" onmousedown="startRotate('right')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▶</div><div></div><div class="dir-btn" onmousedown="startRotate('down')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▼</div><div></div></div></div></div><div class="bottom-left-panel glass-panel"><div class="ui-title-main" style="font-size:12px; margin-bottom:5px;">资源管理</div><label class="elegant-btn"> + 上传照片 <input type="file" id="file-input" multiple accept="image/*"> </label><button class="elegant-btn" onclick="openDeleteManager()">▣ 管理照片</button><label class="elegant-btn" id="music-upload-label"> ♫ 背景音乐 <input type="file" id="music-input" accept=".mp3,audio/mpeg"> </label><button class="elegant-btn" id="toggle-cam-btn" onclick="toggleCameraDisplay()">开启手势</button></div></div><div id="gesture-hint">正在初始化系统...</div><div id="webcam-wrapper" class="camera-hidden"><canvas id="webcam-canvas" width="320" height="240"></canvas><div id="cam-status"></div><div id="cam-msg">摄像头未启动</div><button id="cam-retry" class="cam-retry" title="重试摄像头">重试</button></div><video id="webcam-video" autoplay playsinline muted style="display:none"></video><div id="delete-manager" class="hidden"><div class="manager-title">照片库管理</div><div id="photo-grid"></div><div class="manager-actions"><button class="elegant-btn btn-red glass-panel" onclick="clearAllPhotos()" style="padding: 8px 20px;">清空所有</button><button class="elegant-btn glass-panel" onclick="closeDeleteManager()" style="padding: 8px 20px;">关闭</button></div></div><div id="mobile-bar">
+                <div class="ui-title-sub">祝福语录</div><div class="control-row"><input type="text" id="input-line1" class="input-glass" placeholder="第一行文字" oninput="updateTextConfig()"><input type="text" id="input-line2" class="input-glass" placeholder="第二行文字" oninput="updateTextConfig()" style="margin-top:2px;"></div><div class="ui-title-sub">字体风格</div><select id="font-select" class="input-glass" onchange="updateTextConfig()"><option value="style1">书法韵味</option><option value="style2">古典衬线</option><option value="style3">优雅手写</option><option value="style4">艺术线条</option><option value="style5">复古重磅</option></select><div class="control-row"><div class="ui-title-sub" style="margin-top:6px;">大小 & 颜色</div><div style="display:flex; gap:8px; align-items:center;"><input type="range" min="50" max="250" value="100" id="slider-fontsize" oninput="updateTextConfig()"><input type="color" id="color-picker" value="#f5e3e5" oninput="updateTextConfig()" style="width:30px; height:20px; border:none;"></div></div><div class="ui-title-sub" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:6px; margin-top:6px;">背景音乐</div><div style="display:flex; gap:8px; margin-bottom:4px;"><button class="elegant-btn" onclick="toggleMusicPlay()" id="play-btn" style="flex:2; font-size:14px;">⏯</button><button class="elegant-btn" onclick="replayMusic()" style="flex:1; font-size:14px;">⟲</button></div><div class="control-row"><span class="control-label" style="text-align:center;">音量调节</span><input type="range" min="0" max="100" value="50" id="slider-volume" oninput="updateVolume(this.value)"></div><div class="ui-title-sub" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:6px; margin-top:6px;">粒子控制</div><div class="particle-scroll-container"><div class="control-row"><label class="control-label" for="slider-silk">星光丝带</label><input type="range" min="0" max="160" value="100" step="5" id="slider-silk"></div><div class="control-row"><label class="control-label" for="slider-charms">雪花与挂球</label><input type="range" min="0" max="160" value="100" step="5" id="slider-charms"></div><div class="control-row"><span class="control-label">装饰密度 (树)</span><input type="range" min="500" max="3000" value="2050" id="slider-tree"></div><div class="control-row"><span class="control-label">星尘密度 (背景)</span><input type="range" min="500" max="5000" value="2500" id="slider-dust"></div><div class="control-row"><label class="control-label" for="slider-snow-count">雪花数量</label><input type="range" min="0" max="3000" step="100" value="900" id="slider-snow-count" oninput="updateSnowSettings()"></div><div class="control-row"><label class="control-label" for="slider-snow-size">雪花大小</label><input type="range" min="0.05" max="0.3" step="0.01" value="0.09" id="slider-snow-size" oninput="updateSnowSettings()"></div><div class="control-row"><label class="control-label" for="slider-snow-speed">下落速度</label><input type="range" min="1.0" max="8.0" step="0.5" value="2" id="slider-snow-speed" oninput="updateSnowSpeed(this.value)"></div></div><button class="elegant-btn" style="width:100%; margin-top:8px;" onclick="applyParticleSettings()">⚡ 重置场景</button></div><div class="top-left-panel glass-panel"><div class="ui-title-main">交互中控</div><div class="ui-title-sub">形态切换</div><div class="interaction-grid"><button class="elegant-btn" style="flex:1;" onclick="setMode('TREE')">聚合 (Space)</button><button class="elegant-btn" style="flex:1;" onclick="setMode('SCATTER')">散开 (Z)</button></div><button class="elegant-btn" style="width:100%;" onclick="triggerPhotoGrab()">抓取照片 (X)</button><div class="control-row" style="margin-top:8px;"><span class="control-label">旋转速度 (散开)</span><input type="range" min="0.1" max="5.0" step="0.1" value="1.4" oninput="updateRotationSpeed(this.value)"></div><div class="direction-pad"><div></div><div class="dir-btn" onmousedown="startRotate('up')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▲</div><div></div><div class="dir-btn" onmousedown="startRotate('left')" onmouseup="stopRotate()" onmouseleave="stopRotate()">◀</div><div class="dir-btn" onclick="resetRotation()" style="font-size:10px;">●</div><div class="dir-btn" onmousedown="startRotate('right')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▶</div><div></div><div class="dir-btn" onmousedown="startRotate('down')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▼</div><div></div></div></div></div><div class="bottom-left-panel glass-panel"><div class="ui-title-main" style="font-size:12px; margin-bottom:5px;">资源管理</div><label class="elegant-btn"> + 上传照片 <input type="file" id="file-input" multiple accept="image/*"> </label><button class="elegant-btn" onclick="openDeleteManager()">▣ 管理照片</button><label class="elegant-btn" id="music-upload-label"> ♫ 背景音乐 <input type="file" id="music-input" accept=".mp3,audio/mpeg"> </label><button class="elegant-btn" id="toggle-cam-btn" onclick="toggleCameraDisplay()">开启手势</button></div></div><div id="gesture-hint">正在初始化系统...</div><div id="webcam-wrapper" class="camera-hidden"><canvas id="webcam-canvas" width="320" height="240"></canvas><div id="cam-status"></div><div id="cam-msg">摄像头未启动</div><button id="cam-retry" class="cam-retry" title="重试摄像头">重试</button></div><video id="webcam-video" autoplay playsinline muted style="display:none"></video><div id="delete-manager" class="hidden"><div class="manager-title">照片库管理</div><div id="photo-grid"></div><div class="manager-actions"><button class="elegant-btn btn-red glass-panel" onclick="clearAllPhotos()" style="padding: 8px 20px;">清空所有</button><button class="elegant-btn glass-panel" onclick="closeDeleteManager()" style="padding: 8px 20px;">关闭</button></div></div><div id="mobile-bar">
             <button class="mbtn" id="mb-tree"><b>🎄</b><span>聚合</span></button>
             <button class="mbtn" id="mb-scatter"><b>✨</b><span>散开</span></button>
             <button class="mbtn" id="mb-grab"><b>🖼</b><span>抓图</span></button>
@@ -4650,7 +4650,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
         let CONFIG = {
             colors: { bg: 0x000000, champagneGold: 0xffd966, deepGreen: 0x03180a, accentRed: 0x990000 },
             particles: { count: 2050, dustCount: 2500, treeHeight: 24, treeRadius: 8 },
-            snow: { count: 600, range: 70, speed: 2, sizeBase: 0.09, sizeVar: 0.1 },
+            snow: { count: 900, range: 70, speed: 2, sizeBase: 0.09, sizeVar: 0.1 },
             camera: { z: 50 },
             interaction: { rotationSpeed: 1.4, grabRadius: 0.25 }
         };
@@ -4706,7 +4706,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             camStream?.getTracks().forEach(track => track.stop());
             camStream = null;
             if(videoElement) videoElement.srcObject=null;
-            STATE.hand.detected=false;
+            lostHand();
             setCamState('idle');
         }
         window.toggleCameraDisplay = () => {
@@ -4768,55 +4768,20 @@ window.toggleMusicPlay=async()=>{
 };
 window.replayMusic=()=>{pauseMusic();beat=0;nextNote=0;bgmAudio.currentTime=0;toggleMusicPlay()};
 window.updateVolume=v=>{bgmAudio.volume=v/100;if(master)master.gain.value=v/100};
-// 每片雪晶由 31 个独立光点组成。保留点与点之间的空隙，信封与树景共享纹理。
-function snowCrystal(){
-    const tile=document.createElement('canvas');
-    tile.width=tile.height=128;
-    const c=tile.getContext('2d');
-    c.translate(64,64);
-    function spark(x,y,r){
-        const g=c.createRadialGradient(x,y,0,x,y,r*1.85);
-        g.addColorStop(0,'#ffffff');
-        g.addColorStop(.36,'#f8fbffff');
-        g.addColorStop(.52,'#e2eeffbc');
-        g.addColorStop(.72,'#daeaff24');
-        g.addColorStop(1,'#daeaff00');
-        c.fillStyle=g;
-        c.fillRect(x-2*r,y-2*r,4*r,4*r);
-    }
-    spark(0,0,7);
-    for(let arm=0;arm<6;arm++){
-        spark(0,17,5.1);spark(0,35,4.6);spark(0,55,6.1);
-        spark(-15,41,4.4);spark(15,41,4.4);
-        c.rotate(Math.PI/3);
-    }
-    return tile;
-}
-const crystal=snowCrystal();
 function mailScene(){
     const snow=el('flakes'),ctx=snow.getContext('2d');
-    const pts=Array.from({length:IS_MOBILE?240:440},()=>[Math.random(),Math.random(),Math.random()**3,Math.random()*60]);
+    const pts=Array.from({length:IS_MOBILE?360:620},()=>[Math.random(),Math.random(),Math.random()**3,Math.random()*60]);
     function fit(){snow.width=innerWidth*2;snow.height=innerHeight*2}
     fit();window.addEventListener('resize',fit);
     function drift(ms){
         if(show)return;
         ctx.clearRect(0,0,snow.width,snow.height);
         const t=ms/1000*CONFIG.snow.speed/3.5;
-        const ratio=CONFIG.snow.count/(IS_MOBILE?300:600);
+        const ratio=CONFIG.snow.count/(IS_MOBILE?500:900);
         const scale=CONFIG.snow.sizeBase/.12;
-        for(let i=0;i<Math.min(72,Math.round((IS_MOBILE?15:32)*ratio));i++){
-            const [x,y,r,q]=pts[i], size=(39+20*r)*scale;
-            ctx.save();
-            ctx.globalAlpha=.65+.21*Math.sin(q+t*.8);
-            ctx.translate(snow.width*x+38*Math.sin(q+t*.48),
-                          (snow.height+size)*((y+t*(.032+r*.021))%1)-size/2);
-            ctx.rotate(q+t*.24*Math.sin(q));
-            ctx.drawImage(crystal,-size/2,-size/2,size,size);
-            ctx.restore();
-        }
         for(let i=0;i<Math.min(pts.length,Math.round(pts.length*ratio));i++){
             const [x,y,r,q]=pts[i];
-            ctx.fillStyle='rgba(255,233,208,'+(.18+.13*Math.sin(q+t*.93)+.25*r)+')';
+            ctx.fillStyle='rgba(248,246,255,'+(.27+.13*Math.sin(q+t*.93)+.38*r)+')';
             ctx.beginPath();ctx.arc(snow.width*x+12*Math.sin(q+t*.3),snow.height*((y+t*(.007+r*.021))%1),(.64+r*2.2)*scale,0,TAU);ctx.fill()
         }
         requestAnimationFrame(drift)
@@ -4832,7 +4797,7 @@ function mailScene(){
         start=0;show=true;setMode('TREE');
         document.body.classList.add('scene-on');el('welcome').inert=true;
         el('light').blur();
-        notice(listPhotos().length?'拖动旋转 · 轻触相框看照片':'拖动旋转 · 轻触星星挂饰添加照片')
+        notice(listPhotos().length?'轻扫拨雪 · 拖动旋转 · 轻触相框看照片':'轻扫拨雪 · 拖动旋转 · 轻触星星添加照片')
     };
     el('reread').onclick=()=>{
         if(camStream)stopCamera();window.__sheet(false);
@@ -4850,11 +4815,19 @@ function bindTree(){
         });
     }
     const surface=el('canvas-container');
+    const pointerWind={};
+    surface.addEventListener('pointerleave',()=>{pointerWind.last=null});
+    surface.addEventListener('pointercancel',()=>{pointerWind.last=null});
     let tap=null,activePointers=0;
     surface.addEventListener('pointerdown',e=>{
+        pointerWind.last=null;
+        if(!activePointers)trackSweep(pointerWind,e.clientX,e.clientY,performance.now(),false);
         activePointers++;tap=activePointers===1?[e.clientX,e.clientY]:null;freeze=clockTime+2
     });
     surface.addEventListener('pointermove',e=>{
+        if(activePointers<=1 && e.isPrimary && !window.__sheetOpen && STATE.mode!=='FOCUS'){
+            trackSweep(pointerWind,e.clientX,e.clientY,performance.now(),false);
+        }else pointerWind.last=null;
         if(!activePointers)return;
         freeze=clockTime+1.7;
         if(tap&&Math.hypot(e.clientX-tap[0],e.clientY-tap[1])>8)tap=null;
@@ -5129,6 +5102,24 @@ function makeSky(){
 }
 // 雪在屏幕坐标中独立飘落。调节数量只改变绘制范围，不重新随机生成树和丝带。
 let snowfall;
+// 约三秒的轨迹。记录每段的屏幕坐标、起始时刻和力度，拖动树时雪仍按屏幕方向运动。
+const gusts=Array.from({length:28},()=>new THREE.Vector4());
+const pulses=gusts.map(()=>new THREE.Vector2(-10,0));
+let gustIndex=0;
+function pushSnow(from,x,y,power){
+    if(!CONFIG.snow.count)return;
+    gusts[gustIndex].set(from.x/innerWidth,1-from.y/innerHeight,x/innerWidth,1-y/innerHeight);
+    pulses[gustIndex].set(clockTime,power);
+    const slot=gustIndex;
+    gustIndex=(slot+1)%gusts.length;
+    return slot;
+}
+function extendSnow(slot,x,y){
+    if(slot==null)return;
+    gusts[slot].z=x/innerWidth;
+    gusts[slot].w=1-y/innerHeight;
+}
+
 function makeSnowfall(){
     const capacity=Math.max(+el('slider-snow-count').max,CONFIG.snow.count);
     const data=new Float32Array(capacity*3);
@@ -5142,49 +5133,57 @@ function makeSnowfall(){
     g.setAttribute('position',new THREE.BufferAttribute(data,3));
     g.setDrawRange(0,CONFIG.snow.count);
     const mat=new THREE.ShaderMaterial({
-        uniforms:{...U,flakeMap:{value:new THREE.CanvasTexture(crystal)}},
+        uniforms:{...U,gusts:{value:gusts},pulses:{value:pulses}},
         transparent:true,depthTest:false,depthWrite:false,blending:THREE.AdditiveBlending,
         vertexShader:`
-        uniform float fall,time,snowSize,pixel,focus,phase;
-        varying vec3 style;
+        uniform float fall,time,snowSize,pixel,focus;
+        uniform vec4 gusts[${gusts.length}];
+        uniform vec2 pulses[${gusts.length}];
+        varying vec3 light;
         void main(){
             float depth=position.z, seed=position.x*243.1+position.y*65.3;
-            float nearFlake=step(.9375,depth);
-            float blur=step(.875,depth)-nearFlake;
             float speed=.15+.48*depth+.14*sin(seed)*depth;
             float y=fract(position.y-fall*speed);
             float gust=sin(.28*time+seed)+.45*sin(.14*time+seed*2.)+.7*sin(time*.16);
             float aspect=projectionMatrix[0][0]/projectionMatrix[1][1];
             float x=position.x+gust*(.006+.019*depth)*min(1.2,aspect);
             vec2 p=(vec2(x,y)-.5)*2.16;
-            float distanceX=abs(p.x)/aspect;
-            float clearTree=.25+.75*smoothstep(.10,.49,distanceX+.09*p.y);
-            float fade=smoothstep(0.,.08,y)*smoothstep(0.,.08,1.-y);
-            float shimmer=.87+.13*sin(seed+time*1.24);
-            float opacity=(.31+.47*depth)*clearTree*fade*shimmer*focus;
-            float diameter=3.+8.*depth*depth;
-            if(nearFlake>.5){
-                diameter=22.+9.*fract(seed);
-                opacity*=1.68;
-            }else if(blur>.5){
-                diameter=14.+20.*fract(seed);opacity*=.24;
+            // 到扫过线段的最短距离决定推力。快速分开，再缓缓回到仍在下落的轨道。
+            vec2 scale=vec2(max(1.,1./aspect),max(1.,aspect));
+            vec2 offset=vec2(0.);
+            float energy=0.;
+            for(int i=0;i<${gusts.length};i++){
+                float age=time-pulses[i].x;
+                if(age<0.||age>3.25)continue;
+                vec2 path=(gusts[i].zw-gusts[i].xy)*scale;
+                vec2 delta=(p*.5+.5-gusts[i].xy)*scale;
+                float len2=max(.00001,dot(path,path));
+                delta-=path*clamp(dot(delta,path)/len2,0.,1.);
+                float weight=1.-smoothstep(.025,.36,length(delta));
+                float ease=(1.-exp(-age*10.))*(1.-smoothstep(.17,3.25,age));
+                float force=pulses[i].y*weight*ease;
+                vec2 drift=vec2(cos(seed+age),sin(seed+age));
+                vec2 outward=delta*inversesqrt(.00045+dot(delta,delta));
+                offset+=force*(.55*path*inversesqrt(len2)+.90*outward+.44*drift+vec2(0.,.19));
+                energy+=force;
             }
-            style=vec3(seed+time*(.075+.19*sin(seed)),opacity*(1.+.3*smoothstep(27.,29.,phase)),nearFlake);
+            float rush=1.-exp(-energy);
+            p+=offset*(.49+.25*depth)/((1.+length(offset))*scale);
+            float clearTree=.35+.65*smoothstep(.10,.49,abs(p.x)/aspect+.09*p.y);
+            float fade=smoothstep(0.,.08,y)*smoothstep(0.,.08,1.-y);
+            float shimmer=.84+.16*sin(seed+time*1.24);
+            float opacity=(.45+.51*depth+1.15*rush)*mix(clearTree,1.,rush)*fade*shimmer*focus;
+            float diameter=4.1+5.2*depth*depth+3.6*rush;
+            light=mix(vec3(.88,.94,1.),vec3(1.,.78,.53),rush)*opacity;
             gl_Position=vec4(p,.99,1.);
-            gl_PointSize=clamp(diameter*pixel*snowSize,1.,164.);
+            gl_PointSize=clamp(diameter*pixel*snowSize,1.,24.);
         }`,
         fragmentShader:`
-        uniform sampler2D flakeMap;
-        varying vec3 style;
+        varying vec3 light;
         void main(){
             vec2 q=gl_PointCoord-.5;
             float d=dot(q,q);
-            float a=exp(-d*25.)+.11*exp(-d*10.);
-            if(style.z>.5){
-                float c=cos(style.x),s=sin(style.x);
-                a=texture2D(flakeMap,mat2(c,s,-s,c)*q+.5,-.55).a;
-            }
-            gl_FragColor=vec4(.89,.94,1.,a*style.y);
+            gl_FragColor=vec4(light,exp(-d*31.)+.16*exp(-d*10.));
         }`
     });
     snowfall=new THREE.Points(g,mat);
@@ -5335,7 +5334,7 @@ function animate(){
     if(manualRotateState.x||manualRotateState.y){
         const speed=CONFIG.interaction.rotationSpeed*dt;
         STATE.rotation.x+=manualRotateState.x*speed;STATE.rotation.y+=manualRotateState.y*speed
-    }else if(STATE.hand.detected && (aim.visible || STATE.mode==='FOCUS')){
+    }else if(STATE.hand.detected && (aim.visible || STATE.mode==='FOCUS' || aim.releasePalm || performance.now()<aim.waveUntil)){
         // 瞄准或看大图时停住旋转，避免相框在指尖下移动。
     }else if(STATE.hand.detected){
         STATE.rotation.y-=STATE.hand.x*CONFIG.interaction.rotationSpeed*dt;
@@ -5501,8 +5500,27 @@ function animate(){
         const aim = {
             visible:false, item:null, pinched:false, closing:false,
             x:0,y:0,lastSeen:-Infinity, pose:'',since:0,holdUntil:0,
+            wind:{}, waveUntil:0, releasePalm:false,
             cursor:el('hand-cursor'), ring:el('photo-ring'), pos:new THREE.Vector3()
         };
+        // 按短边归一化速度，滤掉镜头抖动和慢速移动。信号丢失后不会跨帧连线。
+        function trackSweep(track,x,y,now,cameraInput){
+            const last=track.last;
+            const dt=last?now-last.t:Infinity;
+            if(!last||dt>195){track.sent=-Infinity;track.last={x,y,t:now};return false}
+            if(dt<=0)return false;
+            const distance=Math.hypot(x-last.x,y-last.y)/Math.min(innerWidth,innerHeight);
+            if(dt<(cameraInput?42:30) && distance<.09)return false;
+            const speed=distance*1000/dt;
+            if(distance<(cameraInput ? .036 : .018) && dt<105)return false;
+            track.last={x,y,t:now};
+            if(distance<(cameraInput ? .036 : .018)||speed<(cameraInput ? .60 : .42))return false;
+            if(now-(track.sent??-Infinity)>=120){
+                track.slot=pushSnow(last,x,y,Math.min(1.22,.26+speed*.31));
+                track.sent=now;
+            }else extendSnow(track.slot,x,y);
+            return true;
+        }
         function clearAim(){
             aim.item=null;
             aim.visible=false;
@@ -5511,6 +5529,7 @@ function animate(){
         function lostHand(){
             clearAim();
             aim.pose='';aim.pinched=aim.closing=false;
+            aim.wind={};aim.waveUntil=0;aim.releasePalm=false;
             STATE.hand.detected=false;
         }
         function drawAim(){
@@ -5546,7 +5565,7 @@ function animate(){
             }
         }
         function handHelp(){
-            notice(listPhotos().length?'伸食指对准相框 · 亮圈后捏合放大 · 张手返回':'先点「加照片」 · 再用食指瞄准，捏合放大');
+            notice(listPhotos().length?'挥手拨雪 · 食指瞄准，捏合看照片 · 张手返回':'挥手拨雪 · 张掌停住让树散开 · 握拳聚合');
         }
         function processGestures(result){
             const now=performance.now();
@@ -5573,6 +5592,21 @@ function animate(){
             if(!wasDetected && gap<.34)aim.pinched=true;
             if(!wasDetected)handHelp();
             const isFocus=STATE.mode==='FOCUS';
+            if(!isFocus && extended>=2 && gap>.42){
+                const x=innerWidth*clamp((.91-lm[9].x)/.82);
+                const y=innerHeight*clamp((lm[9].y-.06)/.82);
+                if(trackSweep(aim.wind,x,y,now,true)){
+                    aim.waveUntil=now+820;
+                    aim.releasePalm=true;
+                    freeze=clockTime+.65;
+                }
+                if(aim.releasePalm || now<aim.waveUntil){
+                    clearAim();aim.pose='';return;
+                }
+            }else{
+                aim.wind={};
+                if(fist || isFocus || now>=aim.waveUntil)aim.releasePalm=false;
+            }
             const pointing=!isFocus && !open && (index || (aim.visible&&gap<.57));
             if(pointing && !aim.pinched){
                 const x=innerWidth*clamp((.91-lm[8].x)/.82);
@@ -5597,7 +5631,7 @@ function animate(){
             }else clearAim();
             const pose=open?'SCATTER':fist&&!pointing?'TREE':'';
             if(aim.pose!==pose){aim.pose=pose;aim.since=now}
-            if(!pose || STATE.mode===pose || now<aim.holdUntil || now-aim.since<245)return;
+            if(!pose || STATE.mode===pose || now<aim.holdUntil || now-aim.since<(open&&!isFocus?460:245))return;
             setMode(pose);
             if(pose==='SCATTER')handHelp();
         }
@@ -5653,11 +5687,11 @@ window.addEventListener('keydown', (e) => {
             if (innerHeight > innerWidth) CONFIG.camera.z = Math.min(82, Math.max(53, 24*innerHeight/innerWidth));
             CONFIG.particles.count = 2000;
             CONFIG.particles.dustCount = 1700;
-            CONFIG.snow.count = 300;
+            CONFIG.snow.count = 500;
             const setSlider = (id, v, max) => { const el = document.getElementById(id); if (el) { if (max) el.max = max; el.value = v; } };
             setSlider('slider-tree', 2000, 2600);
             setSlider('slider-dust', 1700, 2500);
-            setSlider('slider-snow-count', 300, 1500);
+            setSlider('slider-snow-count', 500, 1500);
             const sheet = document.getElementById('left-sidebar');
             const bottomPanel = document.querySelector('.bottom-left-panel');
             if (sheet && bottomPanel) sheet.appendChild(bottomPanel);
