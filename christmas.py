@@ -1,5 +1,5 @@
 """实时粒子圣诞夜。安装 requirements.txt 后运行 python christmas.py。
-拖动旋转，单击或 Z 散开与聚合，Space 暂停，左右键跳过一幕，R 重播，F 显示帧率，Esc 退出。
+拖动旋转，单击或 Z 散开与聚合，B 切换丝带，Space 暂停，左右键跳过一幕，R 重播，F 显示帧率，Esc 退出。
 """
 import argparse
 import math
@@ -10,7 +10,7 @@ import numpy as np
 import pygame as pg
 
 # ── CONFIG 常量 ───────────────────────────────────────────────────────────
-CONFIG = dict(width=960, height=540, fps=60, cycle=30., tree=2050, ribbon=8750,
+CONFIG = dict(width=960, height=540, fps=60, cycle=30., tree=2050, ribbon=8750, silk=3300,
               snow=200, seed=1225, trail=172, bloom=5)
 W, H = CONFIG['width'], CONFIG['height']
 GOLD, MILK, RED, PINE, ROSE = range(5)
@@ -72,6 +72,11 @@ class Emitter:
         self.drift = rng.random((3,3600))
         self.spin = self.scatter = 0.
         self.expand = False
+        self.silk_on = True
+        # 金边和中间的散点各自采样，翻转时仍能看出宽窄变化。
+        self.along, side, self.glint = rng.random((3,CONFIG['silk']))
+        self.hem = rng.random(len(side))<.35
+        self.side = np.where(self.hem,np.sign(side-.5)*(.97+.06*side),side*2-1)
 
     def emit(self, key, xy, color, power, spread=0):
         if key not in self.pools:
@@ -114,6 +119,8 @@ class Emitter:
         self.emit('ribbon',q,np.where(self.u>.70,MILK,ROSE),
                   f*(1+.46*sin(a))*(1-.64*u)*smooth(1,3.9,t),explode*.45)
 
+        if self.silk_on:
+            self.silk(turn,explode)
         # 树心的星尘沿径向逐渐淡出
         level,theta,seed=self.drift
         age=(seed+self.time*.088)%1
@@ -122,6 +129,20 @@ class Emitter:
         dust=np.column_stack((480+dist*cos(angle),393-276*level+.19*dist*sin(angle)))
         alpha=.34*smooth(0,.18,age)*(1-smooth(.28,1,age))*smooth(1,4,t)
         self.emit('drift',dust,np.where(seed<.5,ROSE,GOLD),alpha,explode*.5)
+
+    def silk(self, turn, explode):
+        u,t = self.along,self.time
+        a=1.32-u*16.65+.16*sin(u*14+t*.63)+turn
+        twist=u*20.8+.56*sin(t*.92+u*10)+t*.38
+        width=(9.2-5.4*u)*self.side
+        r=126*(1-u)**.83+width*sin(twist)
+        xy=np.column_stack((480+r*cos(a),388-270*u+.23*r*sin(a)-width*cos(twist)))
+        gleam=np.maximum(0,cos(16*u-t*2.25))**12
+        power=(.23+.27*self.hem+.34*self.glint**8)*(.84+.62*gleam)
+        power*= (.35+.65*smooth(-.8,.65,sin(a)))*(1-.55*u)
+        power*=smooth(2.2,4.1,self.t-2.5*u)*smooth(0,.042,u)*(1-smooth(.88,.99,u))
+        self.emit('silk',xy,np.where(self.glint>.92,MILK,GOLD),
+                  power*(1-.57*self.scatter),explode*.4)
 
     # ── 30 秒时间轴 ─────────────────────────────────────────────────────
     def timeline(self, elapsed, dt):
@@ -260,6 +281,7 @@ def main():
                 if anchor and math.dist(anchor,ev.pos)<6: emitter.expand=not emitter.expand
                 anchor=None
             if ev.type==pg.KEYDOWN:
+                if ev.key==pg.K_b: emitter.silk_on=not emitter.silk_on
                 if ev.key==pg.K_z: emitter.expand=not emitter.expand
                 if ev.key==pg.K_ESCAPE: running=False
                 if ev.key==pg.K_SPACE: paused=not paused
