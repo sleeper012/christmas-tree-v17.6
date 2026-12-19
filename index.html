@@ -249,27 +249,60 @@ body.scene-on :is(#ui-layer,#canvas-container,#title-container,#dock,#sub,#rerea
 #dock button:active,#dock button.active{background:#ffffff26}
 #sub{position:fixed;bottom:calc(92px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:#eee9e4b8;pointer-events:none;z-index:5;font-size:12px;letter-spacing:.09em;text-shadow:0 1px 4px black;transition:opacity .6s}
 #viewer{position:fixed;inset:0;z-index:55;visibility:hidden;pointer-events:none;touch-action:none;background:transparent;transition:background .3s,visibility 0s .32s}
-body.focused.scene-on #viewer{visibility:visible;background:rgba(4,4,6,.74);pointer-events:auto;transition-delay:0s}
+body.focused.scene-on #viewer{visibility:visible;background:rgba(4,4,6,.16);pointer-events:auto;transition-delay:0s}
 body:not(.focused) #photoNav{display:none}
 body:not(.focused) #photoStage>*{pointer-events:none}
 body.focused #dock{visibility:hidden;pointer-events:none}
-#photoStage{position:absolute;inset:calc(75px + env(safe-area-inset-top)) 5vw calc(92px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;pointer-events:none}
-#photoStage>*{position:absolute;max-width:100%;max-height:100%;width:auto;height:auto;pointer-events:auto;box-shadow:0 0 0 1px #ffdfa69c,0 10px 60px #0008;border-radius:5px;touch-action:none}
+/* 照片作为一枚独立的挂件入场，保留全幅原图与四周的树景。 */
+#photoStage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.memory-frame{
+    --mat:clamp(9px,1.65vmin,16px);
+    position:absolute;pointer-events:auto;touch-action:none;
+    padding:var(--mat);border:4px solid transparent;border-radius:3px;
+    background:linear-gradient(125deg,#f1e5d0,#fffaf2 55%,#ebdfca) padding-box,
+      linear-gradient(125deg,#ac7130 0%,#ffebba 15%,#a1733d 32%,#ecd19d 57%,#fff0c3 71%,#98642c 100%) border-box;
+    box-shadow:0 0 0 1px #6b411c,0 0 0 2px #ffe6b6bb,inset 0 0 0 1px #75542c,inset 0 2px 6px #9b74454a,0 15px 40px #0009;
+    transform-origin:50% -30px;
+}
+.memory-frame canvas,.memory-frame img{
+    display:block;max-width:min(64vw,380px);max-height:min(34dvh,410px);width:auto;height:auto;
+    box-shadow:0 0 0 1px #ac9064,0 0 0 2px #fff6e7;pointer-events:none;
+}
+.memory-frame:before{
+    content:"";position:absolute;top:-15px;left:50%;transform:translateX(-50%);
+    width:11px;height:11px;border:1.5px solid #f0cd89;border-radius:50%;
+    box-shadow:0 0 8px #f1b55566,inset 0 0 4px #d89c5066;
+}
+.memory-frame:after{
+    content:"";position:absolute;top:-62px;left:50%;transform:translateX(-50%);
+    width:1px;height:50px;background:linear-gradient(to bottom,transparent,#ffe5b0);
+}
+@media(min-aspect-ratio:6/5) and (min-width:761px){
+    #viewer.tree-frame #photoStage{right:43%}
+    #viewer.tree-frame #photoNav,#viewer.tree-frame #photoGesture{left:28.5%}
+    .memory-frame canvas,.memory-frame img{max-width:min(34vw,54vh,460px);max-height:min(43vh,470px)}
+}
+@media(max-height:480px){
+    .memory-frame canvas,.memory-frame img{max-height:48dvh;max-width:46vw}
+    .memory-frame:after{height:27px;top:-39px}
+}
 #photoNav{position:absolute;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;padding:4px;background:#212123bb;border:1px solid #ffffff26;border-radius:40px;backdrop-filter:blur(18px)}
 #photoNav button{width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;background:none;color:#fff;border-radius:50%}
 #photoNav button[hidden],#photoNav output[hidden]{display:none}
 #photoNav button:hover{background:#ffffff16}
+#photoNav button:focus-visible{outline:1px solid #ffe6b6;outline-offset:-4px}
 #photoNav button.waved{background:#fff1cd44;color:#fff3cd}
 #photoNav button{transition:background .2s,color .2s}
 #photoGesture{position:absolute;bottom:calc(83px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);color:#fffdfaeb;white-space:nowrap;font:400 12px system-ui;letter-spacing:.04em;text-shadow:0 1px 6px #000;pointer-events:none}
-@media(min-height:481px){#viewer.with-camera #photoStage{bottom:calc(116px + env(safe-area-inset-bottom))}}
+
 @media(max-height:480px){#photoGesture{bottom:6px;background:#111b;padding:4px 12px;border-radius:14px}}
 #photoNav svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #photoNav output{min-width:54px;color:#fff;text-align:center;font:500 13px system-ui;font-variant-numeric:tabular-nums}
 #photoNav #backTree{visibility:inherit;box-shadow:none;backdrop-filter:none}
 @media(max-height:480px){#photoStage{inset:5vh 80px}#photoNav{left:auto;bottom:auto;right:10px;top:50%;transform:translateY(-50%);flex-direction:column}}
 @media(prefers-reduced-motion:reduce){#viewer{transition:none}}
-body.focused #sub,body.focused #title-container{opacity:0!important;pointer-events:none}
+body.focused #sub{opacity:0!important;pointer-events:none}
+body.focused #title-container{pointer-events:none}
 #webcam-wrapper{z-index:50}
 #delete-manager{z-index:170}
 #left-sidebar,.bottom-left-panel{z-index:45}
@@ -322,7 +355,7 @@ body.focused #sub,body.focused #title-container{opacity:0!important;pointer-even
 #hand-cursor::before{content:"";display:block;width:12px;height:12px;margin:-6px;border-radius:50%;background:#fff9ed;box-shadow:0 0 0 5px #ffffff2b,0 0 14px #fff}
 #hand-cursor.locked::before{background:#ffdc97;box-shadow:0 0 0 5px #ffcb773d,0 0 16px #ffbe57}
 #photo-ring{box-sizing:border-box;border:1.5px solid #ffe1a3;border-radius:12px;box-shadow:0 0 18px #ffcf7875,inset 0 0 12px #ffca7345}
-#photo-ring::after{content:"捏合放大";position:absolute;left:50%;top:calc(100% + 6px);transform:translateX(-50%);font:12px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;color:#ffe4b3;white-space:nowrap;padding:3px 9px;border-radius:12px;background:#171412cd}
+#photo-ring::after{content:"捏合选照片";position:absolute;left:50%;top:calc(100% + 6px);transform:translateX(-50%);font:12px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;color:#ffe4b3;white-space:nowrap;padding:3px 9px;border-radius:12px;background:#171412cd}
 </style></head><body><div id="welcome">
   <canvas id="flakes"></canvas>
   <div id="mail">
@@ -358,14 +391,14 @@ body.focused #sub,body.focused #title-container{opacity:0!important;pointer-even
 </div>
 <div id="hand-cursor" hidden aria-hidden="true"></div><div id="photo-ring" hidden aria-hidden="true"></div>
 <div id="sub">拖动旋转 · 轻触星星添加照片</div>
-<section id="viewer" aria-label="照片浏览" inert>
+<section id="viewer" aria-label="圣诞相框" inert>
   <div id="photoStage"></div>
   <div id="photoGesture" hidden></div>
   <div id="photoNav">
     <button id="prevPhoto" aria-label="上一张"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
     <output id="photoCount" aria-live="polite"></output>
     <button id="nextPhoto" aria-label="下一张"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
-    <button id="backTree" aria-label="关闭照片"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <button id="backTree" aria-label="关闭相框"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
 </section>
 <!-- Copyright 2018 The MaShanZheng Project Authors (https://github.com/googlefonts/mashanzheng)
@@ -4825,7 +4858,7 @@ function mailScene(){
         start=0;show=true;setMode('TREE');
         document.body.classList.add('scene-on');el('welcome').inert=true;
         el('light').blur();
-        notice(listPhotos().length?'轻触树身散开 · 点相框看照片':'轻触树身散开 · 点星星添加照片')
+        notice(listPhotos().length?'轻触树身散开 · 轻触相框看照片':'轻触树身散开 · 点星星添加照片')
     };
     el('reread').onclick=()=>{
         if(STATE.mode==='FOCUS')closePhoto();
@@ -5235,7 +5268,7 @@ function notice(txt){
     el('sub').textContent=txt;el('sub').style.opacity='1';
     clearTimeout(notice.timer);notice.timer=setTimeout(()=>el('sub').style.opacity='0',5700)
 }
-// 放大层直接使用已解码的相片。保留挂饰的世界坐标，进出都从同一个画面位置过渡。
+// 相框复用已解码的照片，打开和关闭时只做轻摆与淡入淡出。
 let layoutMode='TREE',currentPhoto=null,dragPhoto=null;
 const motionMs=ms=>matchMedia('(prefers-reduced-motion: reduce)').matches?0:ms;
 function photoBox(item){
@@ -5259,10 +5292,8 @@ function photoAt(x,y){
     }
     return hit;
 }
-function thumbTransform(item){
-    const b=photoBox(item), r=el('photoStage').getBoundingClientRect(), img=item.image;
-    return 'translate('+(b.x-r.left-r.width/2)+'px,'+(b.y-r.top-r.height/2)+'px) rotate('+item.angle+'rad) scale('+b.w/Math.max(1,img.offsetWidth)+')';
-}
+const sideBySide=matchMedia('(min-aspect-ratio:6/5) and (min-width:761px)');
+let treeShift=0;
 function playPhoto(img,frames,ms,done){
     for(const anim of img.getAnimations())anim.cancel();
     const anim=img.animate(frames,{duration:motionMs(ms),easing:'cubic-bezier(.22,.76,.23,1)'});
@@ -5275,6 +5306,7 @@ function setFocus(item,step=0){
     focusIndex=pics.indexOf(item);
     if(!prev){
         layoutMode=STATE.mode;
+        el('viewer').classList.toggle('tree-frame',layoutMode==='TREE');
         resetPhotoGesture(performance.now()+180);
         manualRotateState={x:0,y:0};
         clearAim();window.__sheet(false);
@@ -5283,7 +5315,6 @@ function setFocus(item,step=0){
     dragPhoto=null;
     currentPhoto=item;
     STATE.focusTarget=item.mesh;
-    item.mesh.visible=false;
     const img=item.image;
     img.style.transform='';
     img.setAttribute('role','img');
@@ -5291,16 +5322,17 @@ function setFocus(item,step=0){
     el('photoStage').append(img);
     const dir=step||1;
     if(prev){
-        prev.mesh.visible=true;
+
         const old=prev.image, from=getComputedStyle(old).transform;
-        const offset=old.getBoundingClientRect().left+old.getBoundingClientRect().width/2-innerWidth/2;
-        const exit=offset-dir*95;
+        const offset=from==='none'?0:new DOMMatrixReadOnly(from).m41;
+        const exit=offset-dir*52;
         old.style.transform='';
         playPhoto(old,[{transform:from,opacity:1},{transform:'translateX('+exit+'px)',opacity:0}],215,()=>old.remove());
-        playPhoto(img,[{transform:'translateX('+(dir*85)+'px)',opacity:0},{transform:'none',opacity:1}],270);
+        playPhoto(img,[{transform:'translateX('+(dir*52)+'px) rotate('+(dir*2)+'deg)',opacity:0},{transform:'none',opacity:1}],300);
     }else{
-        playPhoto(img,[{transform:thumbTransform(item)},{transform:'none'}],380);
-        el('backTree').focus({preventScroll:true});
+        playPhoto(img,[{transform:'translateY(-12px) rotate(-2deg)',opacity:0},
+            {transform:'rotate(.8deg)',opacity:1,offset:.7},{transform:'none',opacity:1}],420);
+        if(!STATE.hand.detected)el('backTree').focus({preventScroll:true});
     }
     updatePhotoHint();
     el('photoCount').textContent=(focusIndex+1)+' / '+pics.length;
@@ -5308,14 +5340,14 @@ function setFocus(item,step=0){
 }
 function dismissPhoto(){
     if(!currentPhoto)return;
-    const item=currentPhoto,img=item.image;
+    const img=currentPhoto.image;
     const from=getComputedStyle(img).transform;
     currentPhoto=dragPhoto=null;
     resetPhotoGesture(0);
     aim.pose='';
     freeze=clockTime+.65;
     img.style.transform='';
-    playPhoto(img,[{transform:from},{transform:thumbTransform(item)}],310,()=>{img.remove();item.mesh.visible=true});
+    playPhoto(img,[{transform:from,opacity:1},{transform:'translateY(-10px) rotate(1.5deg)',opacity:0}],220,()=>img.remove());
     el('pick').focus({preventScroll:true});
 }
 function closePhoto(){if(currentPhoto)setMode(layoutMode)}
@@ -5405,7 +5437,8 @@ class Photo {
             this.dest.set(this.posScatter.x*innerWidth*unit,
                 2+(this.posScatter.y*innerHeight+2*Math.sin(clockTime+this.tint))*unit,0);
             mainGroup.worldToLocal(this.dest);
-            scale=this.thumbSize*unit/Math.max(this.w,this.h);
+            // 展开布局里只留一枚选中的相框，避免其他挂饰从衬纸边缘露出。
+            scale=STATE.mode==='FOCUS' ? .001 : this.thumbSize*unit/Math.max(this.w,this.h);
         }
         if(!this.empty && layoutMode==='SCATTER')m.renderOrder=5;
         else m.renderOrder=0;
@@ -5413,7 +5446,8 @@ class Photo {
         m.quaternion.copy(mainGroup.quaternion).invert();
         this.angle=Math.sin(clockTime*.82+this.tint)*.087;
         m.rotateZ(this.angle);
-        m.scale.setScalar(m.scale.x+(scale-m.scale.x)*factor);
+        const response=STATE.mode==='FOCUS' && layoutMode==='SCATTER'?1-Math.exp(-19*dt):factor;
+        m.scale.setScalar(m.scale.x+(scale-m.scale.x)*response);
     }
 }
 function ornament(texture,id,width,height,empty,hook=null){
@@ -5440,7 +5474,12 @@ function ornament(texture,id,width,height,empty,hook=null){
     add(new THREE.PlaneGeometry(.014,.51),gold,0,top+.39);
     group.scale.setScalar(.001);photoMeshGroup.add(group);
     const item=new Photo(group,id,empty);
-    item.w=width;item.h=height;item.angle=0;item.image=texture?.image;
+    item.w=width;item.h=height;item.angle=0;
+    if(texture){
+        item.image=document.createElement('div');
+        item.image.className='memory-frame';
+        item.image.append(texture.image);
+    }
     const slot=particleSystem.indexOf(hook);
     if(slot>=0 && hook.empty){
         group.position.copy(hook.mesh.position);
@@ -5458,7 +5497,7 @@ function addPhotoToScene(t,id,img,hook){
     if(hook===chosenHook)chosenHook=null;
     const k=1.36/Math.max(img.width,img.height);
     ornament(t,id,img.width*k,img.height*k,false,empty);
-    if(handLandmarker&&camStream)handHelp();else notice('轻触相框看大图 · 左右滑动切换照片')
+    if(handLandmarker&&camStream)handHelp();else notice('轻触相框看照片 · 左右滑动切换照片')
 }
 window.updateSnowSettings=()=>{
     CONFIG.snow.sizeBase=+el('slider-snow-size').value;CONFIG.snow.count=+el('slider-snow-count').value;
@@ -5479,13 +5518,20 @@ function animate(){
         if(aim.visible && (start<3.5||start>26.9))start=12;
         else if(!aim.visible || start<26.8)start=(start+dt)%30;
     }
+    if(STATE.mode==='FOCUS' && layoutMode==='TREE' && (start<4 || start>26.9))start=12;
     const t=layoutMode==='TREE'?start:15;
     U.phase.value=t;U.time.value=clockTime;U.fall.value+=dt*CONFIG.snow.speed*.028;
     U.pixel.value=renderer.getPixelRatio()*Math.max(.83,innerHeight/840);
     U.snowSize.value=CONFIG.snow.sizeBase/.12;
     const f=1-Math.exp(-4.1*dt);
     spread+=((layoutMode==='TREE'?0:1)-spread)*f;
-    U.scatter.value=spread;U.focus.value+=((STATE.mode==='FOCUS'?.28:1)-U.focus.value)*f;
+    const framed=STATE.mode==='FOCUS';
+    const beside=framed && layoutMode==='TREE' && sideBySide.matches;
+    treeShift+=((beside ? .175 : 0)-treeShift)*(1-Math.exp(-8*dt));
+    mainGroup.position.x=treeShift*2*camera.position.z/camera.projectionMatrix.elements[0];
+    U.scatter.value=spread;
+    const sceneLight=framed ? (beside ? .93 : layoutMode==='TREE' ? .68 : .46) : 1;
+    U.focus.value+=(sceneLight-U.focus.value)*f;
     U.treeFade.value=1-smooth(28.35,28.51,t)*.93;
     const end=smooth(27,28.5,t);
     const shine=.5+.5*Math.sin(clockTime*1.9);
@@ -5502,7 +5548,7 @@ function animate(){
         const speed=CONFIG.interaction.rotationSpeed*dt;
         STATE.rotation.x+=manualRotateState.x*speed;STATE.rotation.y+=manualRotateState.y*speed
     }else if(STATE.hand.detected && (aim.visible || STATE.mode==='FOCUS')){
-        // 瞄准或看大图时停住旋转，避免相框在指尖下移动。
+        // 瞄准或看相框时停住旋转，避免相框在指尖下移动。
     }else if(STATE.hand.detected){
         STATE.rotation.y-=STATE.hand.x*CONFIG.interaction.rotationSpeed*dt;
         STATE.rotation.x+=(-STATE.hand.y*.55-STATE.rotation.x)*f
@@ -5714,7 +5760,7 @@ function animate(){
                 aim.ring.style.transform='translate('+bx+'px,'+by+'px) translate(-50%,-50%)';
             }
         }
-        // 大图手势独立于树的张掌、握拳逻辑。只用掌根与掌指关节，不受捏合松开的指尖位移影响。
+        // 相框手势独立于树的张掌、握拳逻辑。只用掌根与掌指关节，不受捏合松开的指尖位移影响。
         const photoGesture={
             samples:[],readyAt:0,locked:false,quietAt:0,fistAt:0,releaseFist:false
         };
@@ -5787,7 +5833,7 @@ function animate(){
         }
         function handHelp(){
             if(STATE.mode==='FOCUS'){updatePhotoHint();return}
-            notice(listPhotos().length?'食指瞄准 · 捏合放大 · 左右挥手切换照片':'张掌散开 · 握拳聚合 · 点星星添加照片');
+            notice(listPhotos().length?'食指瞄准 · 捏合选照片 · 左右挥手切换照片':'张掌散开 · 握拳聚合 · 点星星添加照片');
         }
         function processGestures(result){
             const now=performance.now();
