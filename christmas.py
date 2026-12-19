@@ -12,7 +12,7 @@ import pygame as pg
 # ── CONFIG 常量 ───────────────────────────────────────────────────────────
 CONFIG = dict(width=960, height=540, fps=60, cycle=30., tree=2050, ribbon=8750, silk=3300,
               ornaments=(.064,.119,.176,.229,.289,.342,.403,.468,.521,.578,.649,.714,.775,.843),
-              snow=200, seed=1225, trail=172, bloom=5)
+              snow=400, snow_speed=.56, seed=1225, trail=172, bloom=5)
 W, H = CONFIG['width'], CONFIG['height']
 GOLD, MILK, RED, PINE, ROSE = range(5)
 PALETTE = np.array([(249,193,128),(255,243,232),(194,70,68),(84,137,115),
@@ -205,10 +205,10 @@ class Emitter:
         return self.active
 
     def snow(self):
-        elapsed=self.time
+        elapsed=self.time*CONFIG['snow_speed']
         x,y = self.stars.T
         depth=(np.arange(len(x))*11+13)%16/16
-        sway=(4+depth*15)*(sin(.51*elapsed+x)+.45*sin(.24*elapsed+y)+.7*sin(.29*elapsed))
+        sway=(3+depth*12)*(sin(.51*elapsed+x)+.45*sin(.24*elapsed+y)+.7*sin(.29*elapsed))
         px=x+sway
         py=(y+elapsed*(10+depth*28+4*sin(x)))%(H+40)-20
         power=(.35+.44*depth)*(.23+.77*smooth(54,192,abs(px-W/2)))*(1+.28*self.end)
@@ -221,7 +221,7 @@ class Emitter:
             pool.velocity[reset]=0
         near=depth>=.93
         self.emit('snow',xy,MILK,power*(~near))
-        self.pools['snow'].size[:]=np.where(depth>.68,2,np.where(depth>.39,1,0))
+        self.pools['snow'].size[:]=np.where(depth>.79,2,np.where(depth>.6,1,0))
         self.crystals=zip(px[near],py[near],x[near],power[near])
 
 
@@ -251,19 +251,17 @@ class Glow:
         self.low=pg.Surface((W//CONFIG['bloom'],H//CONFIG['bloom'])).convert()
         self.soft=screen.copy()
         self.bank=lights()
-        # 只生成一次雪晶原图，按各自的角速度缩放旋转。
+        # 先在大图上点出 31 颗雪晶亮点，旋转后再缩小以免闪烁。
         self.crystal=pg.Surface((96,96)).convert()
         self.crystal.fill('black')
+        def spark(x,y,r):
+            pos=(round(48+x),round(48+y))
+            pg.draw.circle(self.crystal,(57,69,88),pos,r+1)
+            pg.draw.circle(self.crystal,(235,246,255),pos,r)
+        spark(0,0,5)
         for a in np.arange(6)*TAU/6:
-            def pt(x,y):
-                return (round(48+x*cos(a)-y*sin(a)),round(48+x*sin(a)+y*cos(a)))
-            def branch(x,y,u,v):
-                pg.draw.line(self.crystal,(213,230,255),pt(x,y),pt(u,v),4)
-            branch(0,0,0,41)
-            for sign in [-1,1]:
-                branch(0,21,sign*11,31)
-                branch(0,30,sign*6,36)
-                branch(0,12,sign*6,10)
+            for x,y,r in ((0,13,3),(0,26,3),(0,41,4),(-11,31,3),(11,31,3)):
+                spark(x*cos(a)-y*sin(a),x*sin(a)+y*cos(a),r)
         self.sky=screen.copy()
         self.sky.fill((0,0,1))
         self.title=None
@@ -305,9 +303,12 @@ class Glow:
             self.canvas.blit(fading,(0,0),special_flags=pg.BLEND_ADD)
         if emitter.snow_on:
             for x,y,seed,light in emitter.crystals:
-                angle=seed+emitter.time*(8+18*math.sin(seed))
-                sprite=pg.transform.rotozoom(self.crystal,angle,.19+.06*math.cos(seed))
-                strength=int(154*light)
+                angle=seed+emitter.time*(4+10*math.sin(seed))
+                side=round(16+2*math.cos(seed))
+                rotated=pg.transform.rotate(self.crystal,angle)
+                crop=rotated.subsurface(rotated.get_rect().inflate(96-rotated.get_width(),96-rotated.get_height()))
+                sprite=pg.transform.smoothscale(crop,(side,side))
+                strength=min(255,int(237*light))
                 sprite.fill((strength,)*3,special_flags=pg.BLEND_MULT)
                 self.canvas.blit(sprite,sprite.get_rect(center=(x,y)),special_flags=pg.BLEND_ADD)
         for p in emitter.active:
