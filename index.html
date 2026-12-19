@@ -338,7 +338,7 @@ body.focused #sub,body.focused #title-container{opacity:0;pointer-events:none}
   <button id="more"><svg viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg><span>设置</span></button>
 </div>
 <div id="hand-cursor" hidden aria-hidden="true"></div><div id="photo-ring" hidden aria-hidden="true"></div>
-<div id="sub">轻扫拨雪 · 拖动旋转 · 轻触星星添加照片</div>
+<div id="sub">拖动旋转 · 轻触星星添加照片</div>
 <button id="backTree">返回圣诞树</button>
 <!-- Copyright 2018 The MaShanZheng Project Authors (https://github.com/googlefonts/mashanzheng)
 
@@ -4696,7 +4696,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             setCamState('idle');
             initDraggableTitle();
 
-            setMode('TREE');
+            if(!show)setMode('TREE');
         }
 
         function initDraggableTitle(){const t=document.getElementById('title-container');let d=false,ox=0,oy=0;const start=e=>{const r=t.getBoundingClientRect();d=true;ox=e.clientX-r.left;oy=e.clientY-r.top;t.style.transform='none';t.style.left=r.left+'px';t.style.top=r.top+'px';};const move=e=>{if(!d)return;const w=window.innerWidth,h=window.innerHeight;t.style.left=Math.max(-30,Math.min(w-60,Math.round(e.clientX-ox)))+'px';t.style.top=Math.max(0,Math.min(h-70,Math.round(e.clientY-oy)))+'px';};t.addEventListener('pointerdown',e=>{try{t.setPointerCapture(e.pointerId)}catch(_){};start(e);});t.addEventListener('pointermove',move);['pointerup','pointercancel','pointerleave'].forEach(n=>t.addEventListener(n,()=>{d=false;}));}
@@ -4791,13 +4791,13 @@ function mailScene(){
         if(!isMusicPlaying)toggleMusicPlay();
         el('welcome').classList.add('opened');
         el('letter').inert=false;el('envelope').disabled=true;
-        setTimeout(()=>el('light').focus({preventScroll:true}),1400)
+        setTimeout(()=>{if(!show)el('light').focus({preventScroll:true})},1400)
     };
     el('light').onclick=()=>{
         start=0;show=true;setMode('TREE');
         document.body.classList.add('scene-on');el('welcome').inert=true;
         el('light').blur();
-        notice(listPhotos().length?'轻扫拨雪 · 拖动旋转 · 轻触相框看照片':'轻扫拨雪 · 拖动旋转 · 轻触星星添加照片')
+        notice(listPhotos().length?'轻触树身散开 · 点相框看照片':'轻触树身散开 · 点星星添加照片')
     };
     el('reread').onclick=()=>{
         if(camStream)stopCamera();window.__sheet(false);
@@ -4815,19 +4815,11 @@ function bindTree(){
         });
     }
     const surface=el('canvas-container');
-    const pointerWind={};
-    surface.addEventListener('pointerleave',()=>{pointerWind.last=null});
-    surface.addEventListener('pointercancel',()=>{pointerWind.last=null});
     let tap=null,activePointers=0;
     surface.addEventListener('pointerdown',e=>{
-        pointerWind.last=null;
-        if(!activePointers)trackSweep(pointerWind,e.clientX,e.clientY,performance.now(),false);
         activePointers++;tap=activePointers===1?[e.clientX,e.clientY]:null;freeze=clockTime+2
     });
     surface.addEventListener('pointermove',e=>{
-        if(activePointers<=1 && e.isPrimary && !window.__sheetOpen && STATE.mode!=='FOCUS'){
-            trackSweep(pointerWind,e.clientX,e.clientY,performance.now(),false);
-        }else pointerWind.last=null;
         if(!activePointers)return;
         freeze=clockTime+1.7;
         if(tap&&Math.hypot(e.clientX-tap[0],e.clientY-tap[1])>8)tap=null;
@@ -4895,7 +4887,10 @@ function bindTree(){
         }
 
         window.setMode = function(mode) {
-            if(mode==='TREE' && STATE.mode!=='TREE' && (start<4||start>26))start=12;
+            if(mode==='TREE' && STATE.mode!=='TREE'){
+                if(start<4||start>26)start=12;
+                if(show)notice(STATE.hand.detected?'张掌散开 · 握拳聚合':'轻触树身或点「散开」展开圣诞树');
+            }
             STATE.mode = mode;
             el('arrange').querySelector('span').textContent=mode==='TREE'?'散开':'聚合';
             document.body.classList.toggle('focused',mode==='FOCUS');
@@ -5102,24 +5097,6 @@ function makeSky(){
 }
 // 雪在屏幕坐标中独立飘落。调节数量只改变绘制范围，不重新随机生成树和丝带。
 let snowfall;
-// 约三秒的轨迹。记录每段的屏幕坐标、起始时刻和力度，拖动树时雪仍按屏幕方向运动。
-const gusts=Array.from({length:28},()=>new THREE.Vector4());
-const pulses=gusts.map(()=>new THREE.Vector2(-10,0));
-let gustIndex=0;
-function pushSnow(from,x,y,power){
-    if(!CONFIG.snow.count)return;
-    gusts[gustIndex].set(from.x/innerWidth,1-from.y/innerHeight,x/innerWidth,1-y/innerHeight);
-    pulses[gustIndex].set(clockTime,power);
-    const slot=gustIndex;
-    gustIndex=(slot+1)%gusts.length;
-    return slot;
-}
-function extendSnow(slot,x,y){
-    if(slot==null)return;
-    gusts[slot].z=x/innerWidth;
-    gusts[slot].w=1-y/innerHeight;
-}
-
 function makeSnowfall(){
     const capacity=Math.max(+el('slider-snow-count').max,CONFIG.snow.count);
     const data=new Float32Array(capacity*3);
@@ -5133,12 +5110,10 @@ function makeSnowfall(){
     g.setAttribute('position',new THREE.BufferAttribute(data,3));
     g.setDrawRange(0,CONFIG.snow.count);
     const mat=new THREE.ShaderMaterial({
-        uniforms:{...U,gusts:{value:gusts},pulses:{value:pulses}},
+        uniforms:U,
         transparent:true,depthTest:false,depthWrite:false,blending:THREE.AdditiveBlending,
         vertexShader:`
         uniform float fall,time,snowSize,pixel,focus;
-        uniform vec4 gusts[${gusts.length}];
-        uniform vec2 pulses[${gusts.length}];
         varying vec3 light;
         void main(){
             float depth=position.z, seed=position.x*243.1+position.y*65.3;
@@ -5148,33 +5123,12 @@ function makeSnowfall(){
             float aspect=projectionMatrix[0][0]/projectionMatrix[1][1];
             float x=position.x+gust*(.006+.019*depth)*min(1.2,aspect);
             vec2 p=(vec2(x,y)-.5)*2.16;
-            // 到扫过线段的最短距离决定推力。快速分开，再缓缓回到仍在下落的轨道。
-            vec2 scale=vec2(max(1.,1./aspect),max(1.,aspect));
-            vec2 offset=vec2(0.);
-            float energy=0.;
-            for(int i=0;i<${gusts.length};i++){
-                float age=time-pulses[i].x;
-                if(age<0.||age>3.25)continue;
-                vec2 path=(gusts[i].zw-gusts[i].xy)*scale;
-                vec2 delta=(p*.5+.5-gusts[i].xy)*scale;
-                float len2=max(.00001,dot(path,path));
-                delta-=path*clamp(dot(delta,path)/len2,0.,1.);
-                float weight=1.-smoothstep(.025,.36,length(delta));
-                float ease=(1.-exp(-age*10.))*(1.-smoothstep(.17,3.25,age));
-                float force=pulses[i].y*weight*ease;
-                vec2 drift=vec2(cos(seed+age),sin(seed+age));
-                vec2 outward=delta*inversesqrt(.00045+dot(delta,delta));
-                offset+=force*(.55*path*inversesqrt(len2)+.90*outward+.44*drift+vec2(0.,.19));
-                energy+=force;
-            }
-            float rush=1.-exp(-energy);
-            p+=offset*(.49+.25*depth)/((1.+length(offset))*scale);
             float clearTree=.35+.65*smoothstep(.10,.49,abs(p.x)/aspect+.09*p.y);
             float fade=smoothstep(0.,.08,y)*smoothstep(0.,.08,1.-y);
             float shimmer=.84+.16*sin(seed+time*1.24);
-            float opacity=(.45+.51*depth+1.15*rush)*mix(clearTree,1.,rush)*fade*shimmer*focus;
-            float diameter=4.1+5.2*depth*depth+3.6*rush;
-            light=mix(vec3(.88,.94,1.),vec3(1.,.78,.53),rush)*opacity;
+            float opacity=(.45+.51*depth)*clearTree*fade*shimmer*focus;
+            float diameter=4.1+5.2*depth*depth;
+            light=vec3(.88,.94,1.)*opacity;
             gl_Position=vec4(p,.99,1.);
             gl_PointSize=clamp(diameter*pixel*snowSize,1.,24.);
         }`,
@@ -5382,7 +5336,7 @@ function animate(){
     if(manualRotateState.x||manualRotateState.y){
         const speed=CONFIG.interaction.rotationSpeed*dt;
         STATE.rotation.x+=manualRotateState.x*speed;STATE.rotation.y+=manualRotateState.y*speed
-    }else if(STATE.hand.detected && (aim.visible || STATE.mode==='FOCUS' || aim.releasePalm || performance.now()<aim.waveUntil)){
+    }else if(STATE.hand.detected && (aim.visible || STATE.mode==='FOCUS')){
         // 瞄准或看大图时停住旋转，避免相框在指尖下移动。
     }else if(STATE.hand.detected){
         STATE.rotation.y-=STATE.hand.x*CONFIG.interaction.rotationSpeed*dt;
@@ -5548,27 +5502,8 @@ function animate(){
         const aim = {
             visible:false, item:null, pinched:false, closing:false,
             x:0,y:0,lastSeen:-Infinity, pose:'',since:0,holdUntil:0,
-            wind:{}, waveUntil:0, releasePalm:false,
             cursor:el('hand-cursor'), ring:el('photo-ring'), pos:new THREE.Vector3()
         };
-        // 按短边归一化速度，滤掉镜头抖动和慢速移动。信号丢失后不会跨帧连线。
-        function trackSweep(track,x,y,now,cameraInput){
-            const last=track.last;
-            const dt=last?now-last.t:Infinity;
-            if(!last||dt>195){track.sent=-Infinity;track.last={x,y,t:now};return false}
-            if(dt<=0)return false;
-            const distance=Math.hypot(x-last.x,y-last.y)/Math.min(innerWidth,innerHeight);
-            if(dt<(cameraInput?42:30) && distance<.09)return false;
-            const speed=distance*1000/dt;
-            if(distance<(cameraInput ? .036 : .018) && dt<105)return false;
-            track.last={x,y,t:now};
-            if(distance<(cameraInput ? .036 : .018)||speed<(cameraInput ? .60 : .42))return false;
-            if(now-(track.sent??-Infinity)>=120){
-                track.slot=pushSnow(last,x,y,Math.min(1.22,.26+speed*.31));
-                track.sent=now;
-            }else extendSnow(track.slot,x,y);
-            return true;
-        }
         function clearAim(){
             aim.item=null;
             aim.visible=false;
@@ -5577,7 +5512,6 @@ function animate(){
         function lostHand(){
             clearAim();
             aim.pose='';aim.pinched=aim.closing=false;
-            aim.wind={};aim.waveUntil=0;aim.releasePalm=false;
             STATE.hand.detected=false;
         }
         function drawAim(){
@@ -5613,7 +5547,7 @@ function animate(){
             }
         }
         function handHelp(){
-            notice(listPhotos().length?'挥手拨雪 · 食指瞄准，捏合看照片 · 张手返回':'挥手拨雪 · 张掌停住让树散开 · 握拳聚合');
+            notice(listPhotos().length?'张掌散开 · 握拳聚合 · 食指瞄准后捏合看照片':'张掌散开 · 握拳聚合 · 点星星添加照片');
         }
         function processGestures(result){
             const now=performance.now();
@@ -5629,7 +5563,8 @@ function animate(){
             const finger=i=>dist(0,i)>dist(0,i-2)*1.18 && dist(i,i-3)>.46*palm;
             const extended=[12,16,20].filter(finger).length;
             const index=finger(8);
-            const open=index && extended===3 && gap>.6;
+            // 张手直接散开，允许小指略弯，捏合时仍优先选照片。
+            const open=index && (extended===3 || (extended===2 && finger(12) && finger(16))) && gap>.6;
             const fist=!index && !extended && dist(8,0)<1.22*palm;
             const wasDetected=STATE.hand.detected;
             STATE.hand.detected=true;
@@ -5640,21 +5575,6 @@ function animate(){
             if(!wasDetected && gap<.34)aim.pinched=true;
             if(!wasDetected)handHelp();
             const isFocus=STATE.mode==='FOCUS';
-            if(!isFocus && extended>=2 && gap>.42){
-                const x=innerWidth*clamp((.91-lm[9].x)/.82);
-                const y=innerHeight*clamp((lm[9].y-.06)/.82);
-                if(trackSweep(aim.wind,x,y,now,true)){
-                    aim.waveUntil=now+820;
-                    aim.releasePalm=true;
-                    freeze=clockTime+.65;
-                }
-                if(aim.releasePalm || now<aim.waveUntil){
-                    clearAim();aim.pose='';return;
-                }
-            }else{
-                aim.wind={};
-                if(fist || isFocus || now>=aim.waveUntil)aim.releasePalm=false;
-            }
             const pointing=!isFocus && !open && (index || (aim.visible&&gap<.57));
             if(pointing && !aim.pinched){
                 const x=innerWidth*clamp((.91-lm[8].x)/.82);
@@ -5679,7 +5599,7 @@ function animate(){
             }else clearAim();
             const pose=open?'SCATTER':fist&&!pointing?'TREE':'';
             if(aim.pose!==pose){aim.pose=pose;aim.since=now}
-            if(!pose || STATE.mode===pose || now<aim.holdUntil || now-aim.since<(open&&!isFocus?460:245))return;
+            if(!pose || STATE.mode===pose || now<aim.holdUntil || now-aim.since<245)return;
             setMode(pose);
             if(pose==='SCATTER')handHelp();
         }

@@ -1,5 +1,5 @@
 """实时粒子圣诞夜。安装 requirements.txt 后运行 python christmas.py。
-鼠标轻扫拨雪，拖动旋转，单击或 Z 散开与聚合，B 切换丝带，D 切换装饰，S 切换落雪，Space 暂停，左右键跳过一幕，R 重播，F 显示帧率，Esc 退出。
+拖动旋转，单击或 Z 散开与聚合，B 切换丝带，D 切换装饰，S 切换落雪，Space 暂停，左右键跳过一幕，R 重播，F 显示帧率，Esc 退出。
 """
 import argparse
 import math
@@ -75,9 +75,6 @@ class Emitter:
         self.spin = self.scatter = 0.
         self.expand = False
         self.snow_on = True
-        self.wind = np.zeros_like(self.stars)
-        self.gust = np.zeros_like(self.stars)
-        self.mouse = None
         self.silk_on = True
         self.decor_on = True
         self.decor_points = self.make_decor()
@@ -207,24 +204,6 @@ class Emitter:
             self.snow()
         return self.active
 
-    def sweep(self,pos):
-        previous=self.mouse
-        self.mouse=(*pos,self.time)
-        if not previous or not self.snow_on or 'snow' not in self.pools:
-            return
-        dx,dy=pos[0]-previous[0],pos[1]-previous[1]
-        distance=math.hypot(dx,dy)
-        dt=self.time-previous[2]
-        if dt>.2 or distance<max(1,dt*200):
-            return
-        direction=np.array([dx,dy])/distance
-        delta=self.pools['snow'].position-previous[:2]
-        delta-=np.clip(delta@direction,0,distance)[:,None]*direction
-        radius=np.linalg.norm(delta,axis=1)
-        strength=(1-smooth(15,185,radius))*min(distance*2.2,470)
-        self.gust+=strength[:,None]*(.48*direction+delta/(radius[:,None]+9)+[0,-.17])
-        np.clip(self.gust,-640,640,out=self.gust)
-
     def snow(self):
         elapsed=self.time*CONFIG['snow_speed']
         x,y = self.stars.T
@@ -232,13 +211,7 @@ class Emitter:
         sway=(3+depth*12)*(sin(.51*elapsed+x)+.45*sin(.24*elapsed+y)+.7*sin(.29*elapsed))
         px=x+sway
         py=(y+elapsed*(10+depth*28+4*sin(x)))%(H+40)-20
-        # 临界阻尼使光点在约三秒内自然回落。
-        self.gust-=self.dt*(6*self.gust+9*self.wind)
-        self.wind+=self.dt*self.gust
-        px+=self.wind[:,0]
-        py+=self.wind[:,1]
-        rush=np.minimum(1,np.linalg.norm(self.wind,axis=1)/64)
-        power=(.35+.44*depth+.78*rush)*(.23+.77*smooth(54,192,abs(px-W/2)))*(1+.28*self.end)
+        power=(.35+.44*depth)*(.23+.77*smooth(54,192,abs(px-W/2)))*(1+.28*self.end)
         # 远景光点越过下边缘后直接回到上方，避免积分时划过全屏。
         xy=np.column_stack((px,py))
         if 'snow' in self.pools:
@@ -247,7 +220,7 @@ class Emitter:
             pool.position[reset]=xy[reset]
             pool.velocity[reset]=0
         self.emit('snow',xy,MILK,power)
-        self.pools['snow'].size[:]=(depth+.28*rush>.71).astype(int)
+        self.pools['snow'].size[:]=(depth>.71).astype(int)
 
 
 # ── 绘制光效：缓存发光贴片，批量相加，低分辨率光晕 ─────────────────────
@@ -407,10 +380,8 @@ def main():
                 running=False
             if ev.type==pg.MOUSEBUTTONDOWN and ev.button==1:
                 anchor=ev.pos
-            if ev.type==pg.MOUSEMOTION and not paused and frame:
-                emitter.sweep(ev.pos)
-                if anchor:
-                    emitter.spin+=ev.rel[0]*.012
+            if ev.type==pg.MOUSEMOTION and anchor:
+                emitter.spin+=ev.rel[0]*.012
             if ev.type==pg.MOUSEBUTTONUP and ev.button==1:
                 if anchor and math.dist(anchor,ev.pos)<6: emitter.expand=not emitter.expand
                 anchor=None
