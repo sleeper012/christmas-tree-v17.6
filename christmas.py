@@ -1,5 +1,5 @@
 """实时粒子圣诞夜。安装 requirements.txt 后运行 python christmas.py。
-拖动旋转，单击或 Z 散开与聚合，B 切换丝带，D 切换装饰，Space 暂停，左右键跳过一幕，R 重播，F 显示帧率，Esc 退出。
+拖动旋转，单击或 Z 散开与聚合，B 切换丝带，D 切换装饰，S 切换落雪，Space 暂停，左右键跳过一幕，R 重播，F 显示帧率，Esc 退出。
 """
 import argparse
 import math
@@ -74,6 +74,7 @@ class Emitter:
         self.drift = rng.random((3,3600))
         self.spin = self.scatter = 0.
         self.expand = False
+        self.snow_on = True
         self.silk_on = True
         self.decor_on = True
         self.decor_points = self.make_decor()
@@ -199,10 +200,29 @@ class Emitter:
         self.end = smooth(27,28.45,t)
         self.burst = smooth(28.45,29.9,t)
         self.tree()
-        x,y = self.stars.T
-        self.emit('snow',np.column_stack([x+10*sin(elapsed*1.2+x),(y+elapsed*(18+16*sin(x)))%H]),MILK,
-                  (.31+.56*self.end)*(1-smooth(29.4,30,t)))
+        if self.snow_on:
+            self.snow()
         return self.active
+
+    def snow(self):
+        elapsed=self.time
+        x,y = self.stars.T
+        depth=(np.arange(len(x))*11+13)%16/16
+        sway=(4+depth*15)*(sin(.51*elapsed+x)+.45*sin(.24*elapsed+y)+.7*sin(.29*elapsed))
+        px=x+sway
+        py=(y+elapsed*(10+depth*28+4*sin(x)))%(H+40)-20
+        power=(.35+.44*depth)*(.23+.77*smooth(54,192,abs(px-W/2)))*(1+.28*self.end)
+        # 远景光点越过下边缘后直接回到上方，避免积分时划过全屏。
+        xy=np.column_stack((px,py))
+        if 'snow' in self.pools:
+            pool=self.pools['snow']
+            reset=abs(pool.position[:,1]-py)>H/2
+            pool.position[reset]=xy[reset]
+            pool.velocity[reset]=0
+        near=depth>=.93
+        self.emit('snow',xy,MILK,power*(~near))
+        self.pools['snow'].size[:]=np.where(depth>.68,2,np.where(depth>.39,1,0))
+        self.crystals=zip(px[near],py[near],x[near],power[near])
 
 
 # ── 绘制光效：缓存发光贴片，批量相加，低分辨率光晕 ─────────────────────
@@ -231,6 +251,19 @@ class Glow:
         self.low=pg.Surface((W//CONFIG['bloom'],H//CONFIG['bloom'])).convert()
         self.soft=screen.copy()
         self.bank=lights()
+        # 只生成一次雪晶原图，按各自的角速度缩放旋转。
+        self.crystal=pg.Surface((96,96)).convert()
+        self.crystal.fill('black')
+        for a in np.arange(6)*TAU/6:
+            def pt(x,y):
+                return (round(48+x*cos(a)-y*sin(a)),round(48+x*sin(a)+y*cos(a)))
+            def branch(x,y,u,v):
+                pg.draw.line(self.crystal,(213,230,255),pt(x,y),pt(u,v),4)
+            branch(0,0,0,41)
+            for sign in [-1,1]:
+                branch(0,21,sign*11,31)
+                branch(0,30,sign*6,36)
+                branch(0,12,sign*6,10)
         self.sky=screen.copy()
         self.sky.fill((0,0,1))
         self.title=None
@@ -270,6 +303,13 @@ class Glow:
             fading=self.sky.copy()
             fading.fill([int(255*(1-emitter.end))]*3,special_flags=pg.BLEND_MULT)
             self.canvas.blit(fading,(0,0),special_flags=pg.BLEND_ADD)
+        if emitter.snow_on:
+            for x,y,seed,light in emitter.crystals:
+                angle=seed+emitter.time*(8+18*math.sin(seed))
+                sprite=pg.transform.rotozoom(self.crystal,angle,.19+.06*math.cos(seed))
+                strength=int(154*light)
+                sprite.fill((strength,)*3,special_flags=pg.BLEND_MULT)
+                self.canvas.blit(sprite,sprite.get_rect(center=(x,y)),special_flags=pg.BLEND_ADD)
         for p in emitter.active:
             # 离散的色阶只用于选择缓存，颜色与透明度连续积分。
             alpha=(np.minimum(1,p.alpha)*7.45).astype(int)
@@ -327,6 +367,7 @@ def main():
                 if anchor and math.dist(anchor,ev.pos)<6: emitter.expand=not emitter.expand
                 anchor=None
             if ev.type==pg.KEYDOWN:
+                if ev.key==pg.K_s: emitter.snow_on=not emitter.snow_on
                 if ev.key==pg.K_d: emitter.decor_on=not emitter.decor_on
                 if ev.key==pg.K_b: emitter.silk_on=not emitter.silk_on
                 if ev.key==pg.K_z: emitter.expand=not emitter.expand
