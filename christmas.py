@@ -14,9 +14,9 @@ CONFIG = dict(width=960, height=540, fps=60, tree=2050, ribbon=8750, silk=3300,
               ornaments=(.064,.119,.176,.229,.289,.342,.403,.468,.521,.578,.649,.714,.775,.843),
               snow=640, snow_speed=.56, seed=1225, trail=172, bloom=5)
 W, H = CONFIG['width'], CONFIG['height']
-GOLD, MILK, RED, PINE, ROSE = range(5)
-PALETTE = np.array([(249,193,128),(255,243,232),(194,70,68),(84,137,115),
-                    (229,169,211)],dtype=float)
+GOLD, MILK, RED, PINE, ICE = range(5)
+PALETTE = np.array([(249,193,128),(255,243,232),(194,70,68),(58,213,146),
+                    (172,201,255)],dtype=float)
 TAU = math.tau
 rng = np.random.default_rng(CONFIG['seed'])
 sin, cos = np.sin, np.cos
@@ -68,9 +68,9 @@ class Emitter:
     def __init__(self):
         n = CONFIG['tree']
         self.h = rng.random(n)
-        self.radius = (1-self.h)**.88*np.sqrt(rng.random(n))*107
+        self.radius = (1-self.h)**.93*(74+34*rng.random(n))
         self.theta = rng.random(n)*TAU
-        self.green = rng.choice([GOLD,PINE,MILK,ROSE],n,p=[.43,.22,.13,.22])
+        self.green = rng.choice([GOLD,PINE,MILK,ICE],n,p=[.02,.76,.15,.07])
         self.bulbs = np.random.default_rng(25).random((3,int(1.45*n)))
         self.u = rng.random(CONFIG['ribbon'])
         self.spread = rng.normal(0,1,(len(self.u),2))
@@ -119,9 +119,9 @@ class Emitter:
         xy = np.column_stack([480+r*cos(a),398-280*h+sin(a)*r*.23])
         grow = smooth(0,.72,t-2.32-5.2*h)
         light = grow*(.27+.66*smooth(3.7,4.5,t-7.45*h))
-        tint = np.where((self.green==PINE)&(sin(a+self.time*.32)>.1),RED,self.green)
+        tint = self.green
         self.emit('tree',xy,tint,light*(.32+.19*sin(a)))
-        # 暖金灯珠集中在树心中下部，向树梢淡出。
+        # 细小的冰蓝灯光随枝条明灭。
         height,angle,radius=self.bulbs
         h=.87*(1-np.sqrt(height))
         a=angle*TAU+turn
@@ -129,19 +129,19 @@ class Emitter:
         lights=np.column_stack((480+r*cos(a),388-272*h+.24*r*sin(a)))
         power=smooth(0,.48,t-2.3-5.2*h)*(1-smooth(.43,.87,h))
         power*=1-smooth(0,.75,self.scatter)
-        self.emit('bulbs',lights,GOLD,power*(.74+.25*sin(a))*(1-self.end))
+        self.emit('bulbs',lights,ICE,power*(.13+.09*sin(a))*(1-self.end))
         # 12–20 秒，光带舒展，20–27 秒，一道细光沿曲线升到树顶。
         u = (self.u+self.time*.021)%1
         a = u*TAU*4.55+turn
         breath = 1+.075*sin(1.1*(t-12))*smooth(12,14,t)*(1-smooth(18,20,t))
-        r = (1-u)**.84*108*breath
-        q = np.column_stack((480+r*cos(a),388-272*u+r*.25*sin(a)))
-        width=(1.9+13*self.fall**1.75)*(1-.64*u)
+        r = (1-u)**.93*122*breath
+        q = np.column_stack((480+r*cos(a),370-255*u+r*.14*sin(a)))
+        width=(1.5+8*self.fall**1.75)*(1-.64*u)
         q += self.spread*width[:,None]
         front=smooth(3.7,4.55,t-7.45*u)
         f = (.35+.65*front)*(.49+.46*np.exp(-((u-(t-20)/6)/.06)**2))
-        self.emit('ribbon',q,np.where(self.u>.70,MILK,ROSE),
-                  f*(1+.46*sin(a))*(1-.64*u)*smooth(0,.35,t-2.1-5.2*u))
+        self.emit('ribbon',q,np.where(self.u>.70,MILK,ICE),
+                  f*(.52+.51*sin(a))*(1-.71*u)*smooth(0,.35,t-2.1-5.2*u))
 
         if self.decor_on:
             self.decor(turn)
@@ -154,16 +154,16 @@ class Emitter:
         dist=(12+176*age)*(1-.85*level)
         dust=np.column_stack((480+dist*cos(angle),393-276*level+.19*dist*sin(angle)))
         alpha=.34*smooth(0,.18,age)*(1-smooth(.28,1,age))*smooth(1,4,t)
-        self.emit('drift',dust,np.where(seed<.5,ROSE,GOLD),alpha*smooth(0,.56,t-2.3-5.2*level))
+        self.emit('drift',dust,np.where(seed<.5,ICE,PINE),alpha*smooth(0,.56,t-2.3-5.2*level))
 
     @staticmethod
     def make_decor():
         points = []
         for i,u in enumerate(CONFIG['ornaments']):
             flake = i in (1,3,4,6,9,11,12)
-            size = (10.5 if flake else 7.5)*(1-.34*u)
+            size = (6.5 if flake else 5.0)*(1-.34*u)
             def dot(x,y,b=1):
-                points.append((u,x*size,y*size-14*(1-.34*u),MILK if flake else GOLD,b))
+                points.append((u,x*size,y*size-9*(1-.34*u),MILK if flake else GOLD,b))
             for y in np.linspace(1,1.9,7):
                 dot(0,y,.48)
             if flake:
@@ -184,11 +184,11 @@ class Emitter:
     def decor(self,turn):
         u,x,y,color,b=self.decor_points
         a=28.6*u+turn
-        r=114*(1-u)**.82
+        r=122*(1-u)**.93
         tilt=.105*sin(self.time*1.7+u*70)
         xy=np.column_stack((480+r*cos(a)+x*cos(tilt)-y*sin(tilt),
-                            388-272*u+.25*r*sin(a)-x*sin(tilt)-y*cos(tilt)))
-        glow=.58+.37*np.maximum(0,cos(self.time*2.1+u*80))**16
+                            370-255*u+.14*r*sin(a)-x*sin(tilt)-y*cos(tilt)))
+        glow=.32+.27*np.maximum(0,cos(self.time*2.1+u*80))**16
         power=b*glow*smooth(-.42,.36,sin(a))*smooth(3.5,5.1,self.t-u*5)
         self.emit('decor',xy,color.astype(int),power*(1-smooth(.03,.6,self.scatter)))
 
@@ -203,8 +203,8 @@ class Emitter:
         power=(.23+.27*self.hem+.34*self.glint**8)*(.84+.62*gleam)
         power*= (.35+.65*smooth(-.8,.65,sin(a)))*(1-.55*u)
         power*=smooth(2.2,4.1,self.t-2.5*u)*smooth(0,.042,u)*(1-smooth(.88,.99,u))
-        self.emit('silk',xy,np.where(self.glint>.92,MILK,GOLD),
-                  power*(1-.57*self.scatter)*smooth(0,.5,self.t-2.3-5.2*u))
+        self.emit('silk',xy,np.where(self.glint>.92,MILK,ICE),
+                  .48*power*(1-.57*self.scatter)*smooth(0,.5,self.t-2.3-5.2*u))
 
     # ── 时间轴 ─────────────────────────────────────────────────────────
     def timeline(self, elapsed, dt):
@@ -265,7 +265,20 @@ class Glow:
         self.soft=screen.copy()
         self.bank=lights()
         self.sky=screen.copy()
-        self.sky.fill((0,0,1))
+        # 背景只绘制一次，单独合成以免连续叠加改变夜色。
+        y,x=np.mgrid[:H,:W]
+        dx=(x-W/2)/W
+        dy=y/H
+        horizon=1-smooth(.59,.69,dy)
+        def haze(x,y):
+            return np.exp(-x*x-y*y)[:,:,None]
+        rgb=[2.,3.,10.]+haze(dx*2,(dy-.52)*2)*[6.,12.,34.]
+        rgb+=haze((dx+.14)*4,(dy-.64)*7)*horizon[:,:,None]*[2.,16.,88.]
+        rgb+=haze(dx*5,(y-409+dx*28)/23)*[7.,21.,80.]
+        rgb+=haze(dx*12,(y-409+dx*28)/10)*[20.,37.,85.]
+        rgb*=1-.82*haze(dx*44,(y-409)/3)
+        pg.surfarray.blit_array(self.sky,rgb.swapaxes(0,1).astype('uint8'))
+        self.branches=self.make_pine()
         self.title=None
         script=Path('/System/Library/Fonts/Supplemental/SnellRoundhand.ttc')
         if script.exists():
@@ -273,12 +286,53 @@ class Glow:
             self.title=pg.font.Font(str(script),31).render('Merry Christmas',True,(237,220,218))
         for j in range(16500):
             x,y=rng.uniform([0,0],[W,H]) if j<1740 else rng.normal([480,411],[139,37])
-            self.sky.set_at((int(x),int(y)),tuple(rng.uniform(.012,.26)**1.24*PALETTE[rng.choice([MILK,GOLD,ROSE])]))
+            self.sky.set_at((int(x),int(y)),tuple(rng.uniform(.05,.68)**1.68*PALETTE[rng.choice([MILK,ICE,ICE])]+[1,3,14]))
         self.star=pg.Surface((150,150)).convert()
 
         self.crown=self.make_crown()
         self.ages=np.linspace(0,.82,390)
         self.dust=rng.normal(0,1,(len(self.ages),2))*self.ages[:,None]**1.4*5
+
+    @staticmethod
+    def make_pine():
+        # 缓存各层针叶的局部坐标和霜色，随树身一起转动。
+        source=np.random.default_rng(121225)
+        x,y,z,colors=[],[],[],[]
+        for j in range(13):
+            h=1-(1-j/13)**1.28
+            radius=108*(1-h)**.95*(.72 if j==0 else 1)
+            arms=round(5+9*(1-h)**.6)
+            for i in range(arms):
+                angle=TAU*(i+source.normal(0,.15))/arms+j*2.4
+                length=radius*source.uniform(.8,1.08)
+                t=np.repeat(np.linspace(.1,1,round(9+length*.23)),10)
+                u=source.random(t.size)
+                reach=(3+length*.23)*(1-.76*t)
+                r=t*length+reach*u*.72+source.normal(0,1.7,t.size)
+                v=reach*u*np.repeat(np.where(source.random(t.size//10)>.5,1,-1),10)
+                a=angle+source.normal(0,.11)*t
+                x.append(r*cos(a)-v*sin(a))
+                z.append(r*sin(a)+v*cos(a))
+                lift=source.uniform(17,32)*(1-.65*h)
+                y.append(378-262*h-lift*(1.7*t*t-1.1*t)-reach*.76*u*u+source.normal(0,2.6,t.size))
+                light=(.17+1.36*t**1.5)*(.15+.85*source.random(t.size)**2)*(.6+.7*u)
+                ice=source.random(t.size)**3
+                colors.append((light[:,None]*([29,205,132]+ice[:,None]*[176,114,158])).clip(0,255).astype('uint8'))
+        return tuple(np.concatenate(arr) for arr in (x,y,z,colors))
+
+    def draw_pine(self,e):
+        if e.t<2.1 or e.scatter>.8:return
+        amount=1-smooth(0,.8,e.scatter)
+        angle=e.time*.31+e.spin
+        x,y,z,palette=self.branches
+        px=(480+(x*cos(angle)-z*sin(angle))*(2-amount)).astype(int)
+        py=(y+.12*(x*sin(angle)+z*cos(angle))).astype(int)
+        visible=py>380-54*(e.t-2.2)
+        if amount>.4:
+            pg.draw.polygon(self.screen,(16,14,20),[(477,360),(483,360),(486,409),(474,409)])
+        pixels=pg.surfarray.pixels3d(self.screen)
+        pixels[px[visible],py[visible]]=palette[visible]*amount
+        del pixels
 
     @staticmethod
     def make_crown():
@@ -288,7 +342,7 @@ class Glow:
         y,x=np.mgrid[-mid:mid,-mid:mid]
         r=np.hypot(x,y)
         glow=.47*np.exp(-(r/94)**2)+.33*np.exp(-(r/48)**2)
-        pixels=glow[:,:,None]*[255,154,38]
+        pixels=glow[:,:,None]*[255,236,196]
         for i in range(4):
             a=i*math.pi/4
             beam=np.maximum(0,1-abs(x*cos(a)+y*sin(a))/3.3)*np.maximum(0,1-r/(210 if i%2==0 else 146))
@@ -302,7 +356,7 @@ class Glow:
         for i,p in enumerate(points):
             pg.draw.polygon(mask,(1+i%2,0,0),[(mid,mid),p,points[(i+1)%10]])
         faces=pg.surfarray.array3d(mask)[:,:,0].T
-        for face,gold in [(1,[255,164,37]),(2,[255,235,154])]:
+        for face,gold in [(1,[255,221,162]),(2,[255,247,212])]:
             use=faces==face
             f=np.clip(r[use,None]/51,0,1)**.84
             pixels[use]=(1-f)*[255,255,249]+f*gold
@@ -318,7 +372,7 @@ class Glow:
         a=TAU*4.55*u+turn
         r=108*(1-u)**.84
         x=480+r*cos(a)
-        y=388-272*u+.25*r*sin(a)-20*smooth(7.3,7.65,t)
+        y=370-255*u+.14*r*sin(a)-20*smooth(7.3,7.65,t)
         # 两次反弹后衔接当前旋转角度下的螺旋线。
         q=np.clip((t-1.65)/.45,0,1)
         x=540+(x-540)*q
@@ -356,9 +410,9 @@ class Glow:
     def draw_globes(self,e):
         if not e.decor_on or e.scatter>.46 or e.t>27.6:return
         for i in range(24):
-            h=.035+.51*(i/24)**1.39
+            h=.073+.69*(i/24)**1.16
             a=i*2.4+.54+e.time*.31+e.spin
-            r=107*(1-h)**.86
+            r=109*(1-h)**.92
             fade=smooth(.13,.59,math.sin(a))*smooth(3.2,4.4,e.t-5.2*h)
             fade*=(1-smooth(26.8,27.6,e.t))*(1-smooth(0,.46,e.scatter))
             size=round((4+1.7*math.sin(i*7)**2)*(1-.54*h)*fade)
@@ -366,7 +420,7 @@ class Glow:
             x=round(480+r*math.cos(a))
             y=round(388-272*h+.24*r*math.sin(a))
             pg.draw.circle(self.screen,PALETTE[GOLD]*.67,(x,y),size)
-            pg.draw.circle(self.screen,(83,38,12),(x,y),size-1)
+            pg.draw.circle(self.screen,(167,42,32) if i%3==0 else (175,94,32),(x,y),size-1)
             pg.draw.circle(self.screen,PALETTE[MILK],(x-size//3,y-size//2),1)
 
     def draw_crown(self,e):
@@ -399,19 +453,13 @@ class Glow:
     def draw(self,emitter):
         t=emitter.t
         self.canvas.blit(self.fade,(0,0))
-        if t<27:
-            self.canvas.blit(self.sky,(0,0),special_flags=pg.BLEND_ADD)
-        elif t<28.45:
-            fading=self.sky.copy()
-            fading.fill([int(255*(1-emitter.end))]*3,special_flags=pg.BLEND_MULT)
-            self.canvas.blit(fading,(0,0),special_flags=pg.BLEND_ADD)
         for p in emitter.active:
             # 离散的色阶只用于选择缓存，颜色与透明度连续积分。
             alpha=(np.minimum(1,p.alpha)*7.45).astype(int)
             use=alpha>0
             rgb=p.color[use]
             color=np.where(rgb[:,0]<115,PINE,np.where(rgb[:,1]<92,RED,
-                  np.where(rgb[:,2]<165,GOLD,np.where(rgb[:,1]<206,ROSE,MILK))))
+                  np.where(rgb[:,2]<165,GOLD,np.where(rgb[:,1]<206,ICE,MILK))))
             size=p.size[use]
             idx=(color*3+size)*8+alpha[use]
             coords=(p.position[use]-(np.array([3,5,9])[size])[:,None]).round().astype(int)
@@ -422,7 +470,9 @@ class Glow:
         pg.transform.smoothscale(self.canvas,self.low.get_size(),self.low)
         pg.transform.smoothscale(self.low,(W,H),self.soft)
         self.soft.fill((148,132,145),special_flags=pg.BLEND_MULT)
-        self.screen.blit(self.canvas,(0,0))
+        self.screen.blit(self.sky,(0,0))
+        self.draw_pine(emitter)
+        self.screen.blit(self.canvas,(0,0),special_flags=pg.BLEND_ADD)
         self.screen.blit(self.soft,(0,0),special_flags=pg.BLEND_ADD)
         self.draw_globes(emitter)
         self.draw_crown(emitter)
