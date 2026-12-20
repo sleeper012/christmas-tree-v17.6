@@ -4945,7 +4945,7 @@ function bindTree(){
             el('arrange').querySelector('span').textContent=mode==='TREE'?'散开':'聚合';
             document.body.classList.toggle('focused',mode==='FOCUS');
             el('viewer').inert=mode!=='FOCUS';
-            if(show&&mode==='SCATTER')notice(listPhotos().length?'点选相框 · 轻触空白处聚合':'轻触星星添加照片 · 点击空白处聚合');
+            if(show&&mode==='SCATTER')notice(listPhotos().length?'拖动旋转 · 点选相框 · 轻触空白处聚合':'轻触星星添加照片 · 点击空白处聚合');
             STATE.focusTarget = null;
             refreshHint();
         }
@@ -5434,38 +5434,22 @@ function photoAt(x,y){
     }
     return hit;
 }
-// 从当前位置沿最短方向转到正前方。切换相片时整圈同步转动。
-function frontDistance(item){
+// 相册持续公转。选中的相框单独转向镜头，不改变其他照片的相位。
+function approachCamera(item,step){
     const d=Math.PI/2-item.orbit-orbitAngle;
-    return Math.atan2(Math.sin(d),Math.cos(d));
+    item.remaining=Math.atan2(Math.sin(d),Math.cos(d));
+    if(step && Math.abs(Math.abs(item.remaining)-Math.PI)<.001)item.remaining=step*Math.PI;
 }
 function rotateAlbum(dt){
     if(currentPhoto){
-        let d=frontDistance(currentPhoto);
-        if(Math.abs(Math.abs(d)-Math.PI)<.001 && currentPhoto.direction)d=currentPhoto.direction*Math.PI;
+        orbitAngle+=dt*.132;
+        const d=currentPhoto.remaining;
         const turn=Math.min(Math.abs(d),5.6*dt,Math.abs(d)*(1-Math.exp(-10*dt)));
-        orbitAngle+=reducedMotion.matches?d:Math.sign(d)*turn;
-    }else if(STATE.mode==='TREE' && !aim.visible && clockTime>freeze){
-        orbitAngle+=dt*.238;
+        currentPhoto.remaining=reducedMotion.matches?0:d-Math.sign(d)*turn;
+    }else if(!aim.visible && clockTime>freeze){
+        orbitAngle+=dt*(.238-.05*spread);
     }
     if(!dragPhoto)dragOffset*=Math.exp(-14*dt);
-}
-// 保持左右顺序和高低关系，给前景照片两侧留出可点选的空间。
-function placeNeighbors(pics){
-    const sides=[[],[]];
-    for(const p of pics){
-        if(p===currentPhoto)continue;
-        p.side=Math.sin(p.orbit-currentPhoto.orbit)>1e-5?-1:1;
-        sides[p.side>0?1:0].push(p);
-    }
-    for(const side of sides){
-        side.sort((a,b)=>a.level-b.level);
-        side.forEach((p,i)=>{
-            const gap=Math.min(.132,.43/Math.max(1,side.length-1));
-            p.sideLevel=side.length===1 ? p.level : (i-(side.length-1)*.5)*gap+.017*p.side;
-            p.sideHeight=gap*.82;
-        });
-    }
 }
 function setFocus(item,step=0){
     if(!item||item.empty){promptPhoto(item);return}
@@ -5482,8 +5466,7 @@ function setFocus(item,step=0){
     dragPhoto=null;
     currentPhoto=item;
     STATE.focusTarget=item.mesh;
-    item.direction=step;
-    placeNeighbors(pics);
+    approachCamera(item,step);
     dragOffset=0;
     const stage=el('photoStage');
     stage.setAttribute('role','img');
@@ -5554,7 +5537,6 @@ function reflow(){
     if(camera.position.z===autoDistance)camera.position.z=fit;
     autoDistance=fit;
     particleSystem.forEach((p,i)=>{
-        const angle=(i+.5)*TAU/count;
         const slots=photos||count;
         const index=photos && !p.empty ? items.indexOf(p) : i;
         p.orbit=Math.PI/2-(index+.5)*TAU/slots;
@@ -5563,80 +5545,55 @@ function reflow(){
         p.level=slots===1?0:(lane-.5)*.43;
         p.lean=Math.sin(index*2.4+.6);
         p.hasPhotos=photos>0;
-        // 散开后朝向屏幕排布，避免树转到侧面时相框叠成一列。
-        const columns=Math.max(2,Math.ceil(Math.sqrt(count*camera.aspect)));
-        const rows=Math.ceil(count/columns);
-        const col=i%columns, row=Math.floor(i/columns);
-        const used=Math.min(columns,count-row*columns);
-        const grid=count>7;
-        const x=grid?((col+.5)/used-.5)*.82:.31*Math.cos(angle);
-        const y=grid?(.5-(row+.5)/rows)*.68:.278*Math.sin(angle);
-        p.posScatter.set(x,y,0);
-        p.thumbSize=Math.min(innerWidth*(grid?.64/columns:.205),innerHeight*(grid?.48/rows:.138),122);
-        if(!photos||p.empty)p.thumbSize=Math.min(43,p.thumbSize*.6);
+        p.reach=.5+.5*Math.sin(index*3.73+.4);
     });
-    if(currentPhoto)placeNeighbors(items);
     el('pick').querySelector('span').textContent=listPhotos().length?'看照片':'加照片';
 }
 class Photo {
     constructor(group,id,empty){
         this.mesh=group;this.photoId=id;this.empty=empty;this.type='PHOTO';
-        this.posScatter=new THREE.Vector3();
         this.dest=new THREE.Vector3();this.tint=Math.random()*TAU;this.front=0;this.yaw=0;
     }
     update(dt){
         const m=this.mesh;
         const selected=currentPhoto===this;
         const factor=reducedMotion.matches ? 1 : 1-Math.exp(-13*dt);
-        const near=selected ? smooth(.56,.998,Math.cos(frontDistance(this))) : 0;
+        const near=selected ? smooth(.56,.998,Math.cos(this.remaining)) : 0;
         this.front+=(near-this.front)*factor;
         const front=this.front;
-        let scale,yaw=0;
         const projection=camera.projectionMatrix.elements[5], distance=camera.position.z;
-        if(layoutMode==='TREE'||currentPhoto){
-            const a=this.orbit+orbitAngle, x=Math.cos(a), z=Math.sin(a);
-            const baseSize=Math.min(90,innerHeight*.112,innerWidth*.15);
-            const flank=currentPhoto && !selected && !this.empty ? currentPhoto.front : 0;
-            const sideSize=flank?Math.min(baseSize,innerHeight*this.sideHeight):baseSize;
-            const size=this.empty ? (this.hasPhotos?0:25) : baseSize+(sideSize-baseSize)*flank;
-            const radius=Math.min(innerWidth*.404,innerHeight*.565);
-            const depth=distance*((z*.19+.29*front)*(1-flank)+(.19+.045*z)*flank);
-            const unit=2*(distance-depth)/(projection*innerHeight);
-            const portrait=innerWidth<innerHeight;
-            const maxW=Math.min(innerWidth*(portrait?.55:.36),innerHeight*.52,470);
-            const maxH=Math.min(innerHeight*(portrait?.31:.39),420);
-            const large=Math.min(maxW/(this.w+.155),maxH/(this.h+.155));
-            let px=radius*x*(1+.12*z);
-            const level=(flank?this.level+(this.sideLevel-this.level)*flank:this.level)
-                +.005*Math.sin(clockTime*.68+this.tint);
-            // 让背景相框留在两侧；转到正前方时只放大被选中的那一张。
-            if(flank){
-                const offset=this.orbit-currentPhoto.orbit;
-                const chosenSize=Math.min(maxW/(currentPhoto.w+.155),maxH/(currentPhoto.h+.155));
-                const clear=(currentPhoto.w+.155)*chosenSize/2+size*.62;
-                const edge=Math.min(radius,clear);
-                const target=this.side*(edge+(radius-edge)*Math.abs(Math.sin(offset)));
-                px+=(target-px)*flank;
-            }
-            const py=(.008+level)*(1-front)+.02*front;
-            this.dest.set((px*(1-front)+dragOffset*front)*unit,2-py*innerHeight*unit,depth);
-            const halfTree=innerHeight*(4.75+level*15)/(distance*2/projection);
-            const back=smooth(-.12*size,.64*size,Math.abs(px)-halfTree);
-            const visible=z<0 && !selected ? Math.max(back,flank) : 1;
-            const ready=smooth(7.62,8.78,U.phase.value-.28*Math.sin(this.orbit))*(1-smooth(26.95,27.85,U.phase.value));
-            const small=size/Math.max(this.w,this.h)*(.82+.18*z)*visible;
-            scale=unit*(small*(1-front)+large*front)*(currentPhoto?1:ready);
-            // 以朝向相机为基准，远近相框各有侧倾；转到前景时正对镜头。
-            const facing=Math.atan2(-px*unit,distance-depth);
-            const lean=(px/radius)*(.59+.26*this.lean)+.13*Math.cos(a+this.tint);
-            yaw=(facing+lean)*(1-front);
-            if(m.scale.x<.01)m.position.copy(this.dest);
-        }else{
-            const unit=2*distance/(projection*innerHeight);
-            this.dest.set(this.posScatter.x*innerWidth*unit,
-                2+(this.posScatter.y*innerHeight+2*Math.sin(clockTime+this.tint))*unit,0);
-            scale=this.thumbSize*unit/Math.max(this.w,this.h);
-        }
+        const a=selected ? Math.PI/2-this.remaining : this.orbit+orbitAngle;
+        const x=Math.cos(a), z=Math.sin(a);
+        // 聚合、张掌和看相框共用同一组水平轨道，张掌时只扩展半径、高度差和景深。
+        const opened=spread, viewing=currentPhoto && !selected ? 1 : 0;
+        const rim=Math.min(innerWidth*.402,innerHeight*.565);
+        const outer=Math.min(innerWidth*.407,innerHeight*.75);
+        const radius=rim+(outer-rim)*opened;
+        const px=radius*x*(1+.12*z)*(1-opened*.15*(1-this.reach));
+        const level=this.level*(1+.29*opened+.18*viewing)
+            +.005*Math.sin(clockTime*.68+this.tint);
+        const py=(.008+level)*(1-front)+.02*front;
+        const depth=distance*((.19+.065*opened)*z*(1-front)+.48*front);
+        const unit=2*(distance-depth)/(projection*innerHeight);
+        this.dest.set((px*(1-front)+dragOffset*front)*unit,2-py*innerHeight*unit,depth);
+
+        const size=this.empty ? (this.hasPhotos?0:25+12*opened) :
+            Math.min(90+20*opened,innerHeight*(.112+.021*opened),innerWidth*.15);
+        const halfTree=innerHeight*(4.75+level*15)/(distance*2/projection);
+        const back=smooth(-.12*size,.64*size,Math.abs(px)-halfTree);
+        const visible=z<0 && !selected ? back+(1-back)*opened : 1;
+        const ready=smooth(7.62,8.78,U.phase.value-.28*Math.sin(this.orbit))*(1-smooth(26.95,27.85,U.phase.value));
+        this.thumbSize=size*(.82+.18*z)*visible;
+        const small=this.thumbSize/Math.max(this.w,this.h);
+        const portrait=innerWidth<innerHeight;
+        const maxW=Math.min(innerWidth*(portrait?.55:.36),innerHeight*.52,470);
+        const maxH=Math.min(innerHeight*(portrait?.31:.39),420);
+        const large=Math.min(maxW/(this.w+.155),maxH/(this.h+.155));
+        const scale=unit*(small*(1-front)+large*front)*(currentPhoto?1:ready);
+        const facing=Math.atan2(-px*unit,distance-depth);
+        const lean=(px/radius)*(.59+.26*this.lean)+.13*Math.cos(a+this.tint);
+        const yaw=(facing+lean)*(1-front);
+        if(m.scale.x<.01)m.position.copy(this.dest);
         m.renderOrder=5;
         m.position.lerp(this.dest,factor);
         m.quaternion.identity();
@@ -6083,7 +6040,9 @@ function animate(){
                     clearAim();
                     if(picked){
                         setFocus(picked);
-                        aim.holdUntil=now+320;
+                        // 捏合松开后，手随相框回到中央的动作不算翻页。
+                        photoGesture.locked=true;
+                        photoGesture.readyAt=aim.holdUntil=now+320;
                     }else{
                         notice(listPhotos().length?'先用食指指向照片，出现亮圈再捏合':'先点「加照片」，再用手势选取');
                     }
@@ -6217,7 +6176,7 @@ window.addEventListener('keydown', (e) => {
                     const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
                     if (ptrs.size === 1) {
                         STATE.rotation.y += dx * 0.006;
-                        if(layoutMode==='TREE'&&!aim.visible)orbitAngle-=dx*.005;
+                        if(!aim.visible)orbitAngle-=dx*.005;
                         STATE.rotation.x = Math.max(-1.0, Math.min(1.0, STATE.rotation.x + dy * 0.004));
                         manualRotateState = { x: 0, y: 0 };
                     } else if (ptrs.size === 2) {
