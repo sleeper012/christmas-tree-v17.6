@@ -4843,10 +4843,15 @@ function mailScene(){
         setTimeout(()=>{if(!show)el('light').focus({preventScroll:true})},1400)
     };
     el('light').onclick=()=>{
-        show=true;setMode('TREE');start=orbitAngle=0;
-        resetSteering(true);orbitDrive.direction=1;
-        STATE.rotation.x=STATE.rotation.y=0;spread=0;
-        for(const p of particleSystem)p.mesh.scale.setScalar(.001);
+        show=true;
+        if(entered){
+            // 重读信件后直接回到成形的树，保留原来的视角和相册位置。
+            start=Math.max(start,12);
+        }else{
+            entered=true;
+            for(const p of particleSystem)p.mesh.scale.setScalar(.001);
+        }
+        setMode('TREE');spread=0;
         document.body.classList.add('scene-on');el('welcome').inert=true;reflow();
         el('light').blur();
         notice(listPhotos().length?'轻触树身散开 · 轻触相框看照片':'轻触树身散开 · 点星星添加照片')
@@ -4939,7 +4944,7 @@ function bindTree(){
             if(STATE.mode==='FOCUS' && mode!=='FOCUS')dismissPhoto();
             if(mode!=='FOCUS')layoutMode=mode;
             if(mode==='TREE' && STATE.mode!=='TREE'){
-                if(start<8.5||start>26)start=12;
+                if(start<9.1)start=12;
                 if(show)notice(STATE.hand.detected?'张掌散开 · 握拳聚合':'轻触树身或点「散开」展开圣诞树');
             }
             if(mode!=='SCATTER')resetSteering(true);
@@ -4964,7 +4969,7 @@ function bindTree(){
 const el=id=>document.getElementById(id), TAU=Math.PI*2;
 let orbitAngle=0,flight,autoDistance=50;
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-let show=false,start=0,clockTime=0,spread=0,freeze=0,focusIndex=-1,sky,star;
+let show=false,entered=false,start=0,clockTime=0,spread=0,freeze=0,focusIndex=-1,sky,star;
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=(a,b,x)=>{const r=clamp((x-a)/(b-a));return r*r*(3-2*r)};
 // 金球与雪晶沿粉色光带悬挂。单独计算挂点，让每一枚都能在靠近照片时隐去。
@@ -5679,10 +5684,12 @@ function animate(){
     clockTime+=dt;
     if(STATE.hand.detected && performance.now()-aim.lastSeen>320)lostHand();
     if(STATE.mode==='TREE'){
-        if(aim.visible && (start<8.5||start>26.9))start=12;
-        else if(!aim.visible || start<26.8)start=(start+dt)%30;
+        if(aim.visible && start<9.1)start=12;
+        start+=dt;
+        // 雪晶只飞入一次。之后只循环光带的呼吸和扫光，跳过收束、爆闪与退场。
+        if(start>=26.75)start-=26.75-12;
     }
-    if(STATE.mode==='FOCUS' && layoutMode==='TREE' && (start<9.1 || start>26.9))start=12;
+    if(STATE.mode==='FOCUS' && layoutMode==='TREE' && start<9.1)start=12;
     const t=layoutMode==='TREE'?start:15;
     U.phase.value=t;U.time.value=clockTime;U.fall.value+=dt*CONFIG.snow.speed*.028;
     U.pixel.value=renderer.getPixelRatio()*Math.max(.83,innerHeight/840);

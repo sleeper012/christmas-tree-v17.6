@@ -10,7 +10,7 @@ import numpy as np
 import pygame as pg
 
 # ── CONFIG 常量 ───────────────────────────────────────────────────────────
-CONFIG = dict(width=960, height=540, fps=60, cycle=30., tree=2050, ribbon=8750, silk=3300,
+CONFIG = dict(width=960, height=540, fps=60, tree=2050, ribbon=8750, silk=3300,
               ornaments=(.064,.119,.176,.229,.289,.342,.403,.468,.521,.578,.649,.714,.775,.843),
               snow=640, snow_speed=.56, seed=1225, trail=172, bloom=5)
 W, H = CONFIG['width'], CONFIG['height']
@@ -59,6 +59,11 @@ def smooth(a,b,x):
     return u*u*(3-2*u)
 
 
+def scene_phase(elapsed):
+    # 入场只播放一次，成树后循环呼吸与流光。
+    return elapsed if elapsed < 12 else 12 + (elapsed - 12) % 14.75
+
+
 class Emitter:
     def __init__(self):
         n = CONFIG['tree']
@@ -104,7 +109,7 @@ class Emitter:
             spread+=self.scatter*.92
         if spread:
             xy = xy+pool.ray*spread
-        pool.integrate(xy,rgb,power,self.dt,self.t)
+        pool.integrate(xy,rgb,power,self.dt,self.time)
         self.active.append(pool)
 
     def tree(self):
@@ -114,7 +119,7 @@ class Emitter:
         xy = np.column_stack([480+r*cos(a),398-280*h+sin(a)*r*.23])
         grow = smooth(0,.72,t-2.32-5.2*h)
         light = grow*(.27+.66*smooth(3.7,4.5,t-7.45*h))
-        tint = np.where((self.green==PINE)&(sin(a+t*.32)>.1),RED,self.green)
+        tint = np.where((self.green==PINE)&(sin(a+self.time*.32)>.1),RED,self.green)
         self.emit('tree',xy,tint,light*(.32+.19*sin(a)))
         # 暖金灯珠集中在树心中下部，向树梢淡出。
         height,angle,radius=self.bulbs
@@ -201,10 +206,10 @@ class Emitter:
         self.emit('silk',xy,np.where(self.glint>.92,MILK,GOLD),
                   power*(1-.57*self.scatter)*smooth(0,.5,self.t-2.3-5.2*u))
 
-    # ── 30 秒时间轴 ─────────────────────────────────────────────────────
+    # ── 时间轴 ─────────────────────────────────────────────────────────
     def timeline(self, elapsed, dt):
         self.time,self.dt = elapsed,dt
-        self.t = t = elapsed%CONFIG['cycle']
+        self.t = t = scene_phase(elapsed)
         self.scatter+=(float(self.expand)-self.scatter)*(1-math.exp(-4*dt))
         self.active = []
         self.end = smooth(27,28.45,t)
@@ -469,10 +474,10 @@ def main():
                 if ev.key==pg.K_f: stats=not stats
                 if ev.key==pg.K_r: elapsed=0
                 if ev.key in (pg.K_RIGHT,pg.K_LEFT):
-                    marks=[0,4,12,20,27,30]
-                    t=elapsed%30
-                    elapsed=(next(q for q in marks if q>t) if ev.key==pg.K_RIGHT
-                             else next((q for q in marks[::-1] if q<t-.15),27))
+                    marks=[0,4,12,20]
+                    t=scene_phase(elapsed)
+                    elapsed=(next((q for q in marks if q>t),12) if ev.key==pg.K_RIGHT
+                             else next((q for q in marks[::-1] if q<t-.15),0))
         if not paused:
             dt=1/60 if args.benchmark else min(.04,max(.001,clock.get_time()/1000))
             emitter.timeline(elapsed,dt)
