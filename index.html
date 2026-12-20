@@ -4869,7 +4869,7 @@ function mailScene(){
         show=true;setMode('TREE');start=orbitTime=0;
         STATE.rotation.x=STATE.rotation.y=0;spread=0;
         for(const p of particleSystem)p.mesh.scale.setScalar(.001);
-        document.body.classList.add('scene-on');el('welcome').inert=true;
+        document.body.classList.add('scene-on');el('welcome').inert=true;reflow();
         el('light').blur();
         notice(listPhotos().length?'轻触树身散开 · 轻触相框看照片':'轻触树身散开 · 点星星添加照片')
     };
@@ -4933,8 +4933,7 @@ function bindTree(){
     window.toggleUI=()=>window.__sheet(!window.__sheetOpen);
     window.__sheet(false);
     window.addEventListener('resize',()=>{
-        if(innerWidth<760)camera.position.z=Math.min(82,Math.max(53,24*innerHeight/innerWidth));
-        else camera.position.z=50;
+        camera.position.z=autoDistance;
         reflow();loadTextConfig()
     });
     for(const b of sheet.querySelectorAll('button,label.elegant-btn')){
@@ -4982,7 +4981,7 @@ function bindTree(){
         function initThree() { const c=document.getElementById('canvas-container'); scene=new THREE.Scene(); scene.background=new THREE.Color(CONFIG.colors.bg); scene.fog=new THREE.FogExp2(CONFIG.colors.bg,0.01); camera=new THREE.PerspectiveCamera(42,window.innerWidth/window.innerHeight,0.1,1000); camera.position.set(0,2,CONFIG.camera.z); renderer=new THREE.WebGLRenderer({antialias:!IS_MOBILE,alpha:false,powerPreference:"high-performance"}); renderer.setSize(window.innerWidth,window.innerHeight); renderer.setPixelRatio(Math.min(window.devicePixelRatio,IS_MOBILE?1.6:2)); renderer.toneMapping=THREE.ReinhardToneMapping; renderer.toneMappingExposure=2.2; c.appendChild(renderer.domElement); mainGroup=new THREE.Group(); scene.add(mainGroup); }
 const el=id=>document.getElementById(id), TAU=Math.PI*2;
 let orbitTime=0,flight;
-const inverseTree=new THREE.Quaternion();
+let orbitBottom=.82, autoDistance=50;
 let show=false,start=0,clockTime=0,spread=0,freeze=0,focusIndex=-1,sky,star;
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=(a,b,x)=>{const r=clamp((x-a)/(b-a));return r*r*(3-2*r)};
@@ -5060,7 +5059,8 @@ function moveCharms(t){
         let light=smooth(-.42,.36,viewPoint.z/r)*smooth(3.5,5.1,t-u*5);
         for(const photo of particleSystem){
             if(!light)break;
-            photoPoint.copy(photo.mesh.position).applyQuaternion(mainGroup.quaternion);
+            if(!photo.mesh.visible)continue;
+            photoPoint.copy(photo.mesh.position).sub(mainGroup.position);
             const ratio=depth/(camera.position.z-photoPoint.z);
             const dx=viewPoint.x-ratio*photoPoint.x;
             const dy=viewPoint.y-.95-camera.position.y-ratio*(photoPoint.y-camera.position.y);
@@ -5424,7 +5424,7 @@ function sparkle(){
         }
         glow(c,39,[[0,'#fffffa'],[.24,'#fff1c07a'],[1,'#ffc02c00']]);
     },3);
-    mainGroup.add(photoMeshGroup);
+    scene.add(photoMeshGroup);
 }
 function listPhotos(){return particleSystem.filter(p=>!p.empty)}
 let chosenHook=null;
@@ -5564,12 +5564,19 @@ window.triggerPhotoGrab=()=>{
 function reflow(){
     const count=particleSystem.length;
     const items=listPhotos(), photos=items.length;
+    // 为树脚前方的轨道留出一张相片的位置，保留用户手动设置的缩放。
+    const dockTop=el('dock').getBoundingClientRect().top;
+    orbitBottom=Math.min(.833,(dockTop-7)/innerHeight-.055);
+    const fit=photos ? Math.max(59,Math.min(94,36/camera.aspect),15.6/Math.max(.2,orbitBottom-.572)) :
+        (innerWidth<760 ? Math.min(82,Math.max(53,24/camera.aspect)) : 50);
+    if(camera.position.z===autoDistance)camera.position.z=fit;
+    autoDistance=fit;
     particleSystem.forEach((p,i)=>{
         const angle=(i+.5)*TAU/count;
         const slots=photos||count;
         const index=photos && !p.empty ? items.indexOf(p) : i;
         p.orbit=(index+.5)*TAU/slots;
-        p.level=slots<6 ? Math.sin(p.orbit*2+.3)*.16 : ((index%3)-1)*.152;
+        p.level=.019*Math.sin(p.orbit*3+.38);
         p.hasPhotos=photos>0;
         // 散开后朝向屏幕排布，避免树转到侧面时相框叠成一列。
         const columns=Math.max(2,Math.ceil(Math.sqrt(count*camera.aspect)));
@@ -5596,33 +5603,39 @@ class Photo {
         const factor=1-Math.exp(-7.5*dt);
         let scale, yaw=0;
         if(layoutMode==='TREE'){
-            // 在树外各自沿倾斜椭圆公转，背后的相框经过树心时隐去。
-            const a=this.orbit+orbitTime*.116+STATE.rotation.y*.52;
-            const x=Math.cos(a), z=Math.sin(a), t=U.phase.value;
-            yaw=-.57*x;
-            const halfH=camera.position.z/camera.projectionMatrix.elements[5];
-            const radius=Math.min(halfH*camera.aspect*.76,Math.max(13,halfH*.91));
-            const depth=z*Math.min(9.8,camera.position.z*.21);
-            const y=2+halfH*(this.level*2-.195*z+.038*Math.sin(2*a+this.tint));
-            this.dest.set(radius*x,y,depth).applyQuaternion(inverseTree);
-            const edge=smooth(.16,.64,Math.abs(x));
-            const visible=z>0 ? 1 : edge;
-            const size=this.empty ? (this.hasPhotos ? 0 : 25) : Math.min(86,Math.max(44,innerHeight*.103),innerWidth*.14);
+            // 相片独立于树旋转。近端掠过树脚，远端从树后绕回，侧面始终留白。
+            const a=this.orbit+orbitTime*.266, t=U.phase.value;
+            const x=Math.cos(a), z=Math.sin(a);
+            const depth=z*camera.position.z*.18;
+            const unit=2*(camera.position.z-depth)/(camera.projectionMatrix.elements[5]*innerHeight);
+            const radius=Math.min(innerWidth*.407,innerHeight*.565);
+            const size=this.empty ? (this.hasPhotos?0:25) :
+                Math.min(84,innerHeight*.099,innerWidth*.124);
+            const reach=z>0 ? orbitBottom-.475 : .218;
+            const y=.475+reach*z+this.level*x*x;
+            const px=radius*x*(z>0 ? 1+.36*z*z : 1+.08*z);
+            this.dest.set(px*unit,2+(.5-y)*innerHeight*unit,depth);
+            // 后排经过树冠时缩入树后，瞄准时整圈一起停住。
+            const halfTree=innerHeight*(2.55+Math.max(0,y-.235)*18)/
+                (camera.position.z*2/camera.projectionMatrix.elements[5]);
+            const gap=Math.abs(px)-halfTree;
+            const aboveStar=.5-12.7*camera.projectionMatrix.elements[5]/(2*camera.position.z)-y;
+            const visible=z<0 ? smooth(0,.78*size,Math.max(gap,aboveStar*innerHeight)) : 1;
+            yaw=-.38*x;
             const ready=smooth(7.62,8.78,t-.28*Math.sin(this.orbit))*(1-smooth(26.95,27.85,t));
-            scale=size*2*halfH/innerHeight/Math.max(this.w,this.h)*(.91+.09*z)*visible*ready;
+            scale=size*unit/Math.max(this.w,this.h)*(.86+.14*z)*visible*ready;
             if(STATE.mode==='FOCUS')scale=0;
             if(m.scale.x<.01)m.position.copy(this.dest);
         }else{
             const unit=2*camera.position.z/(camera.projectionMatrix.elements[5]*innerHeight);
             this.dest.set(this.posScatter.x*innerWidth*unit,
                 2+(this.posScatter.y*innerHeight+2*Math.sin(clockTime+this.tint))*unit,0);
-            mainGroup.worldToLocal(this.dest);
             // 展开布局里只留一枚选中的相框，避免其他挂饰从衬纸边缘露出。
             scale=STATE.mode==='FOCUS' ? .001 : this.thumbSize*unit/Math.max(this.w,this.h);
         }
         m.renderOrder=5;
         m.position.lerp(this.dest,factor);
-        m.quaternion.copy(mainGroup.quaternion).invert();
+        m.quaternion.identity();
         this.angle=Math.sin(orbitTime*.64+this.tint)*.073;
         m.rotateZ(this.angle);
         if(!this.empty)m.rotateY(yaw);
@@ -5738,7 +5751,6 @@ function animate(){
     mainGroup.rotation.set(STATE.rotation.x,STATE.rotation.y,0);
     mainGroup.updateMatrixWorld();
     flight(t);
-    inverseTree.copy(mainGroup.quaternion).invert();
     if(STATE.mode==='TREE' && !aim.visible && clockTime>freeze)orbitTime+=dt;
     particleSystem.forEach(p=>p.update(dt));
     moveCharms(t);
@@ -6205,6 +6217,7 @@ window.addEventListener('keydown', (e) => {
                     const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
                     if (ptrs.size === 1) {
                         STATE.rotation.y += dx * 0.006;
+                        if(layoutMode==='TREE'&&!aim.visible)orbitTime-=dx*.019;
                         STATE.rotation.x = Math.max(-1.0, Math.min(1.0, STATE.rotation.x + dy * 0.004));
                         manualRotateState = { x: 0, y: 0 };
                     } else if (ptrs.size === 2) {
