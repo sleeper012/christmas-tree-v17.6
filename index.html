@@ -5866,6 +5866,103 @@ function albumPath(out,slot,a,viewing){
     return out.set(px,level,camera.position.z*(.19+.065*spread)*z);
 }
 
+// 细光环只承担光效，和相册同向转动，给照片与手势留出空间。
+function makeStardustBand(upper,random){
+    const sections=144, per=IS_MOBILE?10:18, count=sections*per;
+    const geo=new THREE.BufferGeometry();
+    const xyz=new THREE.BufferAttribute(new Float32Array(3*count),3).setUsage(THREE.DynamicDrawUsage);
+    const visibility=new THREE.BufferAttribute(new Float32Array(count),1).setUsage(THREE.DynamicDrawUsage);
+    const dust=new Float32Array(4*count);
+    for(let i=0;i<count;i++){
+        const fine=random()<.62;
+        const wing=(random()+random()+random()-1.5)*(fine ? .48 : 3.6);
+        const flare=i%Math.floor(count/7)===Math.floor(per*.5);
+        dust.set([TAU*i/count,wing,random(),flare?1:0],4*i);
+    }
+    geo.setAttribute('position',xyz);
+    geo.setAttribute('dust',new THREE.BufferAttribute(dust,4));
+    geo.setAttribute('visibility',visibility);
+    const uniforms={time:U.time,pixel:U.pixel,light:{value:0},phaseAngle:{value:0},
+        warm:{value:upper?1:0},size:{value:0}};
+    const mat=new THREE.ShaderMaterial({
+        uniforms,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,
+        vertexShader:`
+            attribute vec4 dust;
+            attribute float visibility;
+            uniform float time,pixel,light,phaseAngle,warm,size;
+            varying vec3 tint;
+            varying float ray;
+            void main(){
+                float a=dust.x+phaseAngle;
+                float z=sin(a),nearSide=smoothstep(-.75,.78,z);
+                float seed=dust.z;
+                float current=pow(max(0.,cos(3.*dust.x-time*.74+warm)),14.);
+                float pulse=.68+.32*sin(seed*67.+time*2.);
+                float spark=pow(seed,8.);
+                vec3 cold=mix(vec3(.28,.6,1.),vec3(.84,.95,1.),seed);
+                vec3 gold=mix(vec3(1.,.42,.19),vec3(1.,.89,.55),seed);
+                vec3 hue=mix(cold,gold,warm);
+                float b=(.28+.83*spark)*(.53+.47*abs(z))*(.52+.48*nearSide);
+                vec3 p=position;
+                float w=dust.y*size*(.48+.28*cos(4.*dust.x+.37*time)+.44*current);
+                p.y+=w;
+                p.x+=w*.6*cos(a);
+                ray=dust.w;
+                tint=mix(hue,vec3(1.),.21*current+.42*ray)*visibility*light*pulse*
+                     (b*(.83+1.65*current)+ray*(.52+.77*nearSide));
+                gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+                gl_PointSize=pixel*mix(3.35+spark*4.75,14.+9.*pulse,ray);
+            }`,
+        fragmentShader:`
+            varying vec3 tint;
+            varying float ray;
+            void main(){
+                vec2 q=abs(gl_PointCoord*2.-1.);
+                float r=dot(q,q);
+                float glow=exp(-10.*r)+.1*exp(-3.*r);
+                float star=exp(-72.*r)+exp(-34.*min(q.x,q.y)-2.6*(q.x+q.y))+.16*exp(-5.*r);
+                gl_FragColor=vec4(tint*mix(glow,star,ray),1.);
+            }`
+    });
+    const ring=new THREE.Points(geo,mat);
+    ring.frustumCulled=false;ring.renderOrder=2;scene.add(ring);
+    const nodes=Array.from({length:sections},()=>new THREE.Vector3());
+    const masks=new Float32Array(sections);
+    return (unit,maskAt,view)=>{
+        const rise=smooth(upper?6.7:5.15,upper?8.55:7.52,U.phase.value);
+        const light=U.silk.value*rise*(1-.67*view)*(1-.56*spread);
+        ring.visible=light>.001;
+        if(!ring.visible)return;
+        const shift=(orbitAngle*(upper ? .69 : 1.12))%TAU;
+        const radius=Math.min(innerWidth*(upper ? .31 : .454),innerHeight*(upper ? .338 : .486));
+        const range=radius*(1+.055*spread);
+        const distance=camera.position.z;
+        const center=upper ? (IS_MOBILE ? -.139 : -.152) : .216;
+        const tilt=upper ? .047 : -.034;
+        const height=upper ? .048 : .068;
+        uniforms.light.value=light*(IS_MOBILE ? .89 : 1.06);
+        uniforms.size.value=Math.min(6,innerWidth*.009)*unit*distance;
+        uniforms.phaseAngle.value=shift;
+        for(let i=0;i<sections;i++){
+            const s=TAU*i/sections,a=s+shift,x=Math.cos(a),z=Math.sin(a);
+            const depth=distance*(upper ? .115 : .168)*z;
+            const scale=(distance-depth)*unit;
+            const y=center+tilt*x+height*z+.008*Math.sin(s*2+clockTime*.31);
+            const pos=nodes[i].set(range*x*scale,2-y*innerHeight*scale,depth);
+            masks[i]=maskAt(pos,2);
+        }
+        for(let i=0;i<sections;i++){
+            const next=(i+1)%sections,a=nodes[i],b=nodes[next];
+            for(let j=0;j<per;j++){
+                const u=j/per,idx=i*per+j;
+                xyz.setXYZ(idx,a.x+u*(b.x-a.x),a.y+u*(b.y-a.y),a.z+u*(b.z-a.z));
+                visibility.setX(idx,masks[i]+u*(masks[next]-masks[i]));
+            }
+        }
+        xyz.needsUpdate=visibility.needsUpdate=true;
+    };
+}
+
 function makeAlbumRibbon(){
     const segments=192, per=IS_MOBILE?17:34, total=segments*per;
     const xyz=new THREE.BufferAttribute(new Float32Array(total*3),3);
@@ -5926,6 +6023,8 @@ function makeAlbumRibbon(){
     });
     const ribbon=new THREE.Points(geo,material);
     ribbon.frustumCulled=false;ribbon.renderOrder=3;scene.add(ribbon);
+    const upperBand=makeStardustBand(true,rnd);
+    const lowerBand=makeStardustBand(false,rnd);
     const knots=Array.from({length:segments},()=>new THREE.Vector3());
     const art=enamelMiniatures();
     const icons=Array.from({length:12},(_,i)=>{
@@ -5969,6 +6068,8 @@ function makeAlbumRibbon(){
             }
             return mask;
         };
+        upperBand(unit,maskAt,view);
+        lowerBand(unit,maskAt,view);
         if(ribbon.visible){
             for(let i=0;i<segments;i++){
                 const a=knots[i],b=knots[(i+1)%segments];
