@@ -4844,6 +4844,7 @@ function mailScene(){
     };
     el('light').onclick=()=>{
         show=true;setMode('TREE');start=orbitAngle=0;
+        resetSteering(true);orbitDrive.direction=1;
         STATE.rotation.x=STATE.rotation.y=0;spread=0;
         for(const p of particleSystem)p.mesh.scale.setScalar(.001);
         document.body.classList.add('scene-on');el('welcome').inert=true;reflow();
@@ -4941,11 +4942,15 @@ function bindTree(){
                 if(start<8.5||start>26)start=12;
                 if(show)notice(STATE.hand.detected?'张掌散开 · 握拳聚合':'轻触树身或点「散开」展开圣诞树');
             }
+            if(mode!=='SCATTER')resetSteering(true);
             STATE.mode = mode;
             el('arrange').querySelector('span').textContent=mode==='TREE'?'散开':'聚合';
             document.body.classList.toggle('focused',mode==='FOCUS');
             el('viewer').inert=mode!=='FOCUS';
-            if(show&&mode==='SCATTER')notice(listPhotos().length?'拖动旋转 · 点选相框 · 轻触空白处聚合':'轻触星星添加照片 · 点击空白处聚合');
+            if(show&&mode==='SCATTER'){
+                if(STATE.hand.detected)handHelp();
+                else notice(listPhotos().length?'拖动旋转 · 点选相框 · 轻触空白处聚合':'轻触星星添加照片 · 点击空白处聚合');
+            }
             STATE.focusTarget = null;
             refreshHint();
         }
@@ -5442,12 +5447,19 @@ function approachCamera(item,step){
 }
 function rotateAlbum(dt){
     if(currentPhoto){
-        orbitAngle+=dt*.132;
+        orbitAngle+=dt*.132*orbitDrive.direction;
         const d=currentPhoto.remaining;
         const turn=Math.min(Math.abs(d),5.6*dt,Math.abs(d)*(1-Math.exp(-10*dt)));
         currentPhoto.remaining=reducedMotion.matches?0:d-Math.sign(d)*turn;
-    }else if(!aim.visible && clockTime>freeze){
-        orbitAngle+=dt*(.238-.05*spread);
+    }else{
+        const drive=orbitDrive;
+        const steering=STATE.mode==='SCATTER' && performance.now()-drive.lastMotion<135;
+        const target=steering ? drive.boost : 0;
+        const damping=target!==0 ? 16 : 6;
+        drive.velocity+=(target-drive.velocity)*(1-Math.exp(-damping*dt));
+        if(!aim.visible && (clockTime>freeze || target!==0)){
+            orbitAngle+=dt*((.238-.05*spread)*drive.direction+drive.velocity);
+        }
     }
     if(!dragPhoto)dragOffset*=Math.exp(-14*dt);
 }
@@ -5698,6 +5710,10 @@ function animate(){
         STATE.rotation.x+=manualRotateState.x*speed;STATE.rotation.y+=manualRotateState.y*speed
     }else if(STATE.hand.detected && (aim.visible || STATE.mode==='FOCUS')){
         // 瞄准或看相框时停住旋转，避免相框在指尖下移动。
+    }else if(STATE.mode==='SCATTER' && STATE.hand.detected){
+        // 手停在画面边缘时，星尘也随相册减速。
+        STATE.rotation.y-=(.16*orbitDrive.direction+.36*orbitDrive.velocity)*dt;
+        STATE.rotation.x*=Math.exp(-dt*1.8);
     }else if(STATE.hand.detected){
         STATE.rotation.y-=STATE.hand.x*CONFIG.interaction.rotationSpeed*dt;
         STATE.rotation.x+=(-STATE.hand.y*.55-STATE.rotation.x)*f
@@ -5867,12 +5883,44 @@ function animate(){
             x:0,y:0,lastSeen:-Infinity, pose:'',since:0,holdUntil:0,
             cursor:el('hand-cursor'), ring:el('photo-ring'), pos:new THREE.Vector3()
         };
+        // 用掌根和四个掌指关节的平均位置测横向速度，忽略指尖屈伸。
+        const orbitDrive={samples:[],direction:1,velocity:0,boost:0,lastMotion:-Infinity};
+        function resetSteering(immediate=false){
+            orbitDrive.samples.length=0;
+            orbitDrive.lastMotion=-Infinity;
+            orbitDrive.boost=0;
+            if(immediate)orbitDrive.velocity=0;
+        }
+        function palmCenter(lm,axis){
+            return (lm[0][axis]+lm[5][axis]+lm[9][axis]+lm[13][axis]+lm[17][axis])*.2;
+        }
+        function steerAlbum(lm,now,aspect){
+            const g=orbitDrive, points=g.samples;
+            const x=1-palmCenter(lm,'x'),y=palmCenter(lm,'y')/aspect;
+            const last=points[points.length-1];
+            // 跟踪中断或单帧跳点时重新采样，避免突然甩动。
+            if(last && (now-last.t>180 || Math.hypot(x-last.x,y-last.y)>.29))resetSteering();
+            points.push({x,y,t:now});
+            while(points.length>2 && now-points[0].t>145)points.shift();
+            const first=points[0], ms=now-first.t;
+            if(ms<58 || STATE.mode!=='SCATTER')return;
+            const dx=x-first.x, dy=y-first.y, speed=Math.abs(dx)*1000/ms;
+            if(Math.abs(dx)<Math.max(.017,1.2*Math.abs(dy)) || speed<.16){
+                g.boost=0;
+                return;
+            }
+            // 正面相框的屏幕横坐标随轨道角增大而减小。
+            g.direction=dx>0?-1:1;
+            g.boost=g.direction*Math.min(3.45,(speed-.14)*2.65);
+            g.lastMotion=now;
+        }
         function clearAim(){
             aim.item=null;
             aim.visible=false;
             aim.cursor.hidden=aim.ring.hidden=true;
         }
         function lostHand(){
+            resetSteering();
             clearAim();
             aim.pose='';aim.pinched=aim.closing=false;
             resetPhotoGesture(photoGesture.readyAt);
@@ -5944,8 +5992,7 @@ function animate(){
             }
             g.fistAt=0;
             if(el('nextPhoto').hidden)return;
-            const center=(axis)=>(lm[0][axis]+lm[5][axis]+lm[9][axis]+lm[13][axis]+lm[17][axis])*.2;
-            const x=1-center('x'), y=center('y')/aspect;
+            const x=1-palmCenter(lm,'x'), y=palmCenter(lm,'y')/aspect;
             const last=trail[trail.length-1];
             if(last && now-last.t>165){trail.length=0;g.locked=false}
             // 同一次挥动与回手只翻一张。短暂停稳后重新开始收集，避免惯性连翻。
@@ -5984,7 +6031,11 @@ function animate(){
         }
         function handHelp(){
             if(STATE.mode==='FOCUS'){updatePhotoHint();return}
-            notice(listPhotos().length?'食指瞄准 · 捏合选照片 · 左右挥手切换照片':'张掌散开 · 握拳聚合 · 点星星添加照片');
+            if(STATE.mode==='SCATTER'){
+                notice('张掌左右挥动调速 · 停手慢转 · 握拳聚合');
+                return;
+            }
+            notice(listPhotos().length?'张掌散开 · 挥手转动 · 食指瞄准后捏合':'张掌散开 · 握拳聚合 · 点星星添加照片');
         }
         function processGestures(result){
             const now=performance.now();
@@ -6023,6 +6074,8 @@ function animate(){
                 if(fist)return;
                 photoGesture.releaseFist=false;
             }
+            if(open)steerAlbum(lm,now,aspect);
+            else if(orbitDrive.samples.length)resetSteering();
             const pointing=!open && (index || (aim.visible&&gap<.57));
             if(pointing && !aim.pinched){
                 const x=innerWidth*clamp((.91-lm[8].x)/.82);
@@ -6052,7 +6105,6 @@ function animate(){
             if(aim.pose!==pose){aim.pose=pose;aim.since=now}
             if(!pose || STATE.mode===pose || now<aim.holdUntil || now-aim.since<245)return;
             setMode(pose);
-            if(pose==='SCATTER')handHelp();
         }
         window.setupEvents=()=>{
             window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight);});
