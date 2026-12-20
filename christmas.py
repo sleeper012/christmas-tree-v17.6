@@ -66,6 +66,7 @@ class Emitter:
         self.radius = (1-self.h)**.88*np.sqrt(rng.random(n))*107
         self.theta = rng.random(n)*TAU
         self.green = rng.choice([GOLD,PINE,MILK,ROSE],n,p=[.43,.22,.13,.22])
+        self.bulbs = np.random.default_rng(25).random((3,int(1.45*n)))
         self.u = rng.random(CONFIG['ribbon'])
         self.spread = rng.normal(0,1,(len(self.u),2))
         self.stars = rng.uniform([0,0],[W,H],(CONFIG['snow'],2))
@@ -87,6 +88,8 @@ class Emitter:
         if key not in self.pools:
             pool = self.pools[key] = Particles(len(xy))
             pool.ray = np.column_stack([cos(pool.phase),sin(pool.phase)])*rng.uniform(25,380,len(xy))[:,None]
+            if key=='bulbs':
+                pool.size[:]=rng.choice(3,len(xy),p=[.22,.60,.18])
             if key=='decor':
                 pool.size.fill(0)
                 pool.turbulence = 24
@@ -109,12 +112,19 @@ class Emitter:
         h,r = self.h,self.radius
         a = self.theta+turn
         xy = np.column_stack([480+r*cos(a),398-280*h+sin(a)*r*.23])
-        explode = smooth(0,1.15,t)*(1-smooth(1.35,4,t))
-        xy = np.array([480,270])+(xy-[480,270])*smooth(0,1.3,t)
-        grow = smooth(3.7,4.5,t-7.45*h)
-        light = .12+.81*grow if t>=4 else np.full(len(h),.68)
+        grow = smooth(0,.72,t-2.32-5.2*h)
+        light = grow*(.27+.66*smooth(3.7,4.5,t-7.45*h))
         tint = np.where((self.green==PINE)&(sin(a+t*.32)>.1),RED,self.green)
-        self.emit('tree',xy,tint,light*(.32+.19*sin(a)),explode*.55)
+        self.emit('tree',xy,tint,light*(.32+.19*sin(a)))
+        # 暖金灯珠集中在树心中下部，向树梢淡出。
+        height,angle,radius=self.bulbs
+        h=.87*(1-np.sqrt(height))
+        a=angle*TAU+turn
+        r=103*(1-h)**.86*np.sqrt(radius)
+        lights=np.column_stack((480+r*cos(a),388-272*h+.24*r*sin(a)))
+        power=smooth(0,.48,t-2.3-5.2*h)*(1-smooth(.43,.87,h))
+        power*=1-smooth(0,.75,self.scatter)
+        self.emit('bulbs',lights,GOLD,power*(.74+.25*sin(a))*(1-self.end))
         # 12–20 秒，光带舒展，20–27 秒，一道细光沿曲线升到树顶。
         u = (self.u+self.time*.021)%1
         a = u*TAU*4.55+turn
@@ -126,12 +136,12 @@ class Emitter:
         front=smooth(3.7,4.55,t-7.45*u)
         f = (.35+.65*front)*(.49+.46*np.exp(-((u-(t-20)/6)/.06)**2))
         self.emit('ribbon',q,np.where(self.u>.70,MILK,ROSE),
-                  f*(1+.46*sin(a))*(1-.64*u)*smooth(1,3.9,t),explode*.45)
+                  f*(1+.46*sin(a))*(1-.64*u)*smooth(0,.35,t-2.1-5.2*u))
 
         if self.decor_on:
             self.decor(turn)
         if self.silk_on:
-            self.silk(turn,explode)
+            self.silk(turn)
         # 树心的星尘沿径向逐渐淡出
         level,theta,seed=self.drift
         age=(seed+self.time*.088)%1
@@ -139,7 +149,7 @@ class Emitter:
         dist=(12+176*age)*(1-.85*level)
         dust=np.column_stack((480+dist*cos(angle),393-276*level+.19*dist*sin(angle)))
         alpha=.34*smooth(0,.18,age)*(1-smooth(.28,1,age))*smooth(1,4,t)
-        self.emit('drift',dust,np.where(seed<.5,ROSE,GOLD),alpha,explode*.5)
+        self.emit('drift',dust,np.where(seed<.5,ROSE,GOLD),alpha*smooth(0,.56,t-2.3-5.2*level))
 
     @staticmethod
     def make_decor():
@@ -177,7 +187,7 @@ class Emitter:
         power=b*glow*smooth(-.42,.36,sin(a))*smooth(3.5,5.1,self.t-u*5)
         self.emit('decor',xy,color.astype(int),power*(1-smooth(.03,.6,self.scatter)))
 
-    def silk(self, turn, explode):
+    def silk(self, turn):
         u,t = self.along,self.time
         a=1.32-u*16.65+.16*sin(u*14+t*.63)+turn
         twist=u*20.8+.56*sin(t*.92+u*10)+t*.38
@@ -189,7 +199,7 @@ class Emitter:
         power*= (.35+.65*smooth(-.8,.65,sin(a)))*(1-.55*u)
         power*=smooth(2.2,4.1,self.t-2.5*u)*smooth(0,.042,u)*(1-smooth(.88,.99,u))
         self.emit('silk',xy,np.where(self.glint>.92,MILK,GOLD),
-                  power*(1-.57*self.scatter),explode*.4)
+                  power*(1-.57*self.scatter)*smooth(0,.5,self.t-2.3-5.2*u))
 
     # ── 30 秒时间轴 ─────────────────────────────────────────────────────
     def timeline(self, elapsed, dt):
@@ -262,6 +272,8 @@ class Glow:
         self.star=pg.Surface((150,150)).convert()
 
         self.crown=self.make_crown()
+        self.ages=np.linspace(0,.82,390)
+        self.dust=rng.normal(0,1,(len(self.ages),2))*self.ages[:,None]**1.4*5
 
     @staticmethod
     def make_crown():
@@ -293,8 +305,67 @@ class Glow:
         pg.draw.lines(result,(255,249,202),True,points,4)
         return result
 
+    def draw_flight(self,e):
+        if e.t>8.5 or e.scatter>.9:return
+        t=e.t-self.ages
+        turn=e.time*.31+e.spin
+        u=np.clip((t-2.1)/5.2,0,1)
+        a=TAU*4.55*u+turn
+        r=108*(1-u)**.84
+        x=480+r*cos(a)
+        y=388-272*u+.25*r*sin(a)-20*smooth(7.3,7.65,t)
+        # 两次反弹后衔接当前旋转角度下的螺旋线。
+        q=np.clip((t-1.65)/.45,0,1)
+        x=540+(x-540)*q
+        y=388+(y-388)*q-155*q*(1-q)
+        q=np.clip((t-.91)/.74,0,1)
+        x=np.where(t<1.65,430+110*q,x)
+        y=np.where(t<1.65,388-445*q*(1-q),y)
+        q=t/.91
+        x=np.where(t<.91,25+405*q,x)
+        y=np.where(t<.91,35+353*q*q,y)
+        fade=1-smooth(7.55,8.4,e.t)
+        strength=(7.98*fade*(1-self.ages/.82)**1.5*(t>=0)).astype(int)
+        pts=(np.column_stack((x,y))+self.dust-3).round().astype(int)
+        use=strength>0
+        self.canvas.fblits(zip(map(self.bank.__getitem__,(24+strength[use]).tolist()),
+                               pts[use].tolist()),pg.BLEND_ADD)
+        for when,cx in ((.91,430),(1.65,540)):
+            age=(e.t-when)/.6
+            if 0<age<1:
+                w=round(52*math.sqrt(age))+3
+                pg.draw.ellipse(self.canvas,tuple(PALETTE[MILK]*(1-age)**2),
+                                (cx-w,388-w//5,2*w,max(2,2*w//5)),1)
+        size=17*(1-smooth(7.45,7.75,e.t))
+        if size<1:return
+        color=tuple(PALETTE[MILK])
+        for i in range(6):
+            theta=i*TAU/6+e.t*2.8
+            arm=pg.Vector2(math.cos(theta),math.sin(theta))*size
+            c=pg.Vector2(x[0],y[0])
+            pg.draw.aaline(self.canvas,color,c,c+arm)
+            for f in (.42,.7):
+                for side in (-45,45):
+                    pg.draw.aaline(self.canvas,color,c+arm*f,c+arm*f+arm.rotate(side)*.29)
+
+    def draw_globes(self,e):
+        if not e.decor_on or e.scatter>.46 or e.t>27.6:return
+        for i in range(24):
+            h=.035+.51*(i/24)**1.39
+            a=i*2.4+.54+e.time*.31+e.spin
+            r=107*(1-h)**.86
+            fade=smooth(.13,.59,math.sin(a))*smooth(3.2,4.4,e.t-5.2*h)
+            fade*=(1-smooth(26.8,27.6,e.t))*(1-smooth(0,.46,e.scatter))
+            size=round((4+1.7*math.sin(i*7)**2)*(1-.54*h)*fade)
+            if size<1:continue
+            x=round(480+r*math.cos(a))
+            y=round(388-272*h+.24*r*math.sin(a))
+            pg.draw.circle(self.screen,PALETTE[GOLD]*.67,(x,y),size)
+            pg.draw.circle(self.screen,(83,38,12),(x,y),size-1)
+            pg.draw.circle(self.screen,PALETTE[MILK],(x-size//3,y-size//2),1)
+
     def draw_crown(self,e):
-        reveal=smooth(.3,2.8,e.t)*(1-e.end)*(1-e.scatter)
+        reveal=smooth(7.43,7.93,e.t)*(1-e.end)*(1-e.scatter)
         if reveal<.02:return
         pulse=math.sin(e.time*1.9)
         side=max(2,round((114+2*pulse)*reveal))
@@ -340,12 +411,15 @@ class Glow:
             idx=(color*3+size)*8+alpha[use]
             coords=(p.position[use]-(np.array([3,5,9])[size])[:,None]).round().astype(int)
             self.canvas.fblits(zip(map(self.bank.__getitem__,idx.tolist()),coords.tolist()),pg.BLEND_ADD)
+        self.draw_flight(emitter)
+        self.starburst(480,96,14*math.exp(-((t-7.68)/.16)**2)*(1-emitter.scatter),t)
         self.starburst(480,270,56*math.exp(-((t-28.52)/.21)**2),t*.9)
         pg.transform.smoothscale(self.canvas,self.low.get_size(),self.low)
         pg.transform.smoothscale(self.low,(W,H),self.soft)
         self.soft.fill((148,132,145),special_flags=pg.BLEND_MULT)
         self.screen.blit(self.canvas,(0,0))
         self.screen.blit(self.soft,(0,0),special_flags=pg.BLEND_ADD)
+        self.draw_globes(emitter)
         self.draw_crown(emitter)
         if self.title:
             self.screen.blit(self.title,(54,47))
