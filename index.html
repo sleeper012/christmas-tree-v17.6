@@ -4732,7 +4732,7 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
                 setTimeout(() => applyTextConfig(EXPORTED_DATA.text.fontKey, EXPORTED_DATA.text.line1, EXPORTED_DATA.text.line2, EXPORTED_DATA.text.size, EXPORTED_DATA.text.color), 100);
             }
 
-            initThree(); winterNight(); makeSky(); makeSnowfall(); sparkle(); makeGlobes(); flight=makeFlight(); setupEvents(); bindTree(); animate();
+            initThree(); winterNight(); makeSky(); makeSnowfall(); sparkle(); makeGlobes(); moveWake=makeWake(); flight=makeFlight(); setupEvents(); bindTree(); animate();
 
             const loader = document.getElementById('loader');
             if(loader) { loader.style.opacity = 0; setTimeout(() => loader.remove(), 500); }
@@ -4882,12 +4882,16 @@ function bindTree(){
     }
     const surface=el('canvas-container');
     let tap=null,activePointers=0;
+    surface.addEventListener('pointerleave',()=>{hoverPhoto=null});
     surface.addEventListener('pointerdown',e=>{
         activePointers++;tap=activePointers===1?[e.clientX,e.clientY,photoAt(e.clientX,e.clientY)]:null;freeze=clockTime+2
     });
     surface.addEventListener('pointermove',e=>{
         if(!activePointers){
-            if(e.pointerType==='mouse' && photoAt(e.clientX,e.clientY))freeze=clockTime+1.3;
+            if(e.pointerType==='mouse'){
+                hoverPhoto=photoAt(e.clientX,e.clientY);
+                if(hoverPhoto)freeze=clockTime+1.3;
+            }
             return;
         }
         freeze=clockTime+1.7;
@@ -4975,7 +4979,7 @@ function bindTree(){
 
         function initThree() { const c=document.getElementById('canvas-container'); scene=new THREE.Scene(); scene.background=new THREE.Color(CONFIG.colors.bg); scene.fog=new THREE.FogExp2(CONFIG.colors.bg,0.01); camera=new THREE.PerspectiveCamera(42,window.innerWidth/window.innerHeight,0.1,1000); camera.position.set(0,2,CONFIG.camera.z); renderer=new THREE.WebGLRenderer({antialias:!IS_MOBILE,alpha:false,powerPreference:"high-performance"}); renderer.setSize(window.innerWidth,window.innerHeight); renderer.setPixelRatio(Math.min(window.devicePixelRatio,IS_MOBILE?1.6:2)); renderer.toneMapping=THREE.ReinhardToneMapping; renderer.toneMappingExposure=2.2; c.appendChild(renderer.domElement); mainGroup=new THREE.Group(); scene.add(mainGroup); }
 const el=id=>document.getElementById(id), TAU=Math.PI*2;
-let orbitAngle=0,flight,autoDistance=50;
+let orbitAngle=0,flight,moveWake,autoDistance=50;
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let show=false,entered=false,start=0,clockTime=0,spread=0,freeze=0,focusIndex=-1,sky,star;
 const clamp=x=>Math.max(0,Math.min(1,x));
@@ -5019,8 +5023,78 @@ function addCharms(point){
 }
 const viewPoint=new THREE.Vector3(), photoPoint=new THREE.Vector3();
 // 琥珀色玻璃球只在树的前半侧显现，跟随装饰开关。
+// 玻璃球、缎带和金星使用共享的小纹理，不加载外部图片。
+function paintedGlass(draw){
+    const cv=document.createElement('canvas');cv.width=cv.height=256;
+    const c=cv.getContext('2d');c.translate(128,128);
+    draw(c);
+    const map=new THREE.CanvasTexture(cv);
+    map.colorSpace=THREE.SRGBColorSpace;
+    return map;
+}
+function goldStar(c,r,arms=5,waist=.45){
+    const g=c.createLinearGradient(-r,-r,r,r);
+    ['#ffcd77','#fffce0','#ecac53','#fff3be'].forEach((v,i)=>g.addColorStop(i/3,v));
+    c.beginPath();
+    for(let i=0;i<arms*2;i++){
+        const a=i*Math.PI/arms, d=i%2?r*waist:r;
+        c.lineTo(d*Math.sin(a),-d*Math.cos(a));
+    }
+    c.closePath();c.fillStyle=g;c.fill();
+    c.lineWidth=2;c.strokeStyle='#fff8cd';c.stroke();
+}
+const starGlass=paintedGlass(c=>{
+    const g=c.createRadialGradient(-26,-28,7,0,0,99);
+    for(const [u,v] of [[0,'#ffdf9170'],[.42,'#748fb956'],[.74,'#21386887'],[.92,'#d2dff480'],[1,'#fff5d9cf']])g.addColorStop(u,v);
+    c.shadowColor='#ffc975';c.shadowBlur=16;
+    c.beginPath();c.arc(0,0,97,0,TAU);
+    c.fillStyle=g;c.fill();c.lineWidth=4;c.strokeStyle='#ffe3a3';c.stroke();
+    c.shadowBlur=8;goldStar(c,53);
+    c.shadowBlur=0;c.lineCap='round';c.strokeStyle='#fffcf1';
+    c.beginPath();c.arc(0,0,82,3.68,4.37);c.lineWidth=7;c.stroke();
+    c.beginPath();c.arc(0,0,87,.56,1.42);c.lineWidth=3;c.stroke();
+    c.translate(69,-69);goldStar(c,26,4,.21);
+});
+const bowGlass=paintedGlass(c=>{
+    c.translate(0,-21);
+    for(const dir of [-1,1]){
+        c.save();c.scale(dir,1);
+        const satin=c.createLinearGradient(0,-69,74,43);
+        for(const [u,v] of [[0,'#7f1225'],[.34,'#ff8a72'],[.53,'#d63649'],[.72,'#98142a'],[1,'#58071b']])satin.addColorStop(u,v);
+        c.fillStyle=satin;c.strokeStyle='#f7bc82';c.lineWidth=3.5;
+        const tail=new Path2D('M4 8 Q27 69 68 115 L70 81 L106 89 Q70 56 50 5 Z');
+        c.fill(tail);c.stroke(tail);
+        const loop=new Path2D('M0 0 C58 -78 119 -96 111 -25 C119 42 92 59 0 14 Z');
+        c.fill(loop);c.stroke(loop);
+        c.fillStyle='#750e27';c.fill(new Path2D('M10 7 Q63 -12 91 16 Q78 33 10 7'));
+        c.restore();
+    }
+    c.shadowColor='#ffcc79';c.shadowBlur=12;
+    goldStar(c,27);
+});
+const pendantGlass=paintedGlass(c=>{
+    c.strokeStyle='#f9dea0';c.lineWidth=6;
+    c.beginPath();c.moveTo(0,-125);c.lineTo(0,17);c.stroke();
+    c.fillStyle='#fff7d8';
+    for(const y of [-80,-48]){c.beginPath();c.arc(0,y,6,0,TAU);c.fill()}
+    c.translate(0,40);c.shadowBlur=23;c.shadowColor='#ffcd75';goldStar(c,66,4,.32);
+});
+function hangTrimmings(){
+    for(let i=0;i<18;i++){
+        const bow=i%2===0;
+        const u=.108+.708*(i/17),a=i*2.4+.61,r=(bow?7.95:8.55)*(1-u)**.93;
+        const ball=new THREE.Sprite(new THREE.SpriteMaterial({
+            map:bow?bowGlass:pendantGlass,depthWrite:false,toneMapped:false
+        }));
+        ball.position.set(r*Math.cos(a),-7.4+18.8*u-(bow?0:.48),r*Math.sin(a));
+        ball.renderOrder=2;mainGroup.add(ball);
+        globes.push({ball,u,r,size:(bow?1.83:1.85)*(1-.4*u),swing:a});
+    }
+}
+
 const globes=[];
 function makeGlobes(){
+    hangTrimmings();
     const cv=document.createElement('canvas');cv.width=cv.height=128;
     const c=cv.getContext('2d');
     const g=c.createRadialGradient(53,49,4,64,64,63);
@@ -5042,7 +5116,8 @@ function makeGlobes(){
 }
 function moveCharms(t){
     wood.scale.setScalar(Math.max(.001,smooth(1.95,2.6,t)*(1-smooth(0,.52,spread))));
-    for(const {ball,u,r,size} of globes){
+    for(const {ball,u,r,size,swing} of globes){
+        if(swing!==undefined)ball.material.rotation=.16*Math.sin(clockTime*1.38+swing);
         const z=viewPoint.copy(ball.position).applyQuaternion(mainGroup.quaternion).z;
         const fade=smooth(.13,.59,z/r)*smooth(3.2,4.4,t-5.2*u)*(1-smooth(26.8,27.6,t));
         const scale=size*fade*U.charms.value*(1-smooth(0,.46,spread))*U.focus.value;
@@ -5194,6 +5269,58 @@ function makePine(count){
         }`
     });
     pine=new THREE.Points(geo,mat);pine.frustumCulled=false;mainGroup.add(pine);
+}
+
+// 星尘跟随相框的实际轨迹，停下和反向时自然收拢，所有相框共用一次绘制。
+function makeWake(){
+    const count=640, data=new THREE.BufferAttribute(new Float32Array(count*3),3);
+    const strength=new THREE.BufferAttribute(new Float32Array(count),1);
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',data);geo.setAttribute('strength',strength);
+    const mat=new THREE.ShaderMaterial({
+        transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:U,
+        vertexShader:`
+            attribute float strength;uniform float pixel;varying float light;
+            void main(){
+                light=strength;
+                gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+                gl_PointSize=pixel*(2.1+strength*4.6);
+            }`,
+        fragmentShader:`
+            varying float light;
+            void main(){
+                vec2 d=gl_PointCoord*2.-1.;
+                gl_FragColor=vec4(vec3(1.,.82,.51)*light*exp(-6.*dot(d,d)),1.);
+            }`
+    });
+    const tail=new THREE.Points(geo,mat);tail.frustumCulled=false;tail.renderOrder=3;scene.add(tail);
+    const seeds=Array.from({length:48},(_,i)=>({
+        age:(i+.5)/48,dx:Math.sin(i*134.86),dy:Math.sin(i*63.395),power:.3+.6*Math.cos(i*3.38)**6
+    }));
+    return dt=>{
+        let idx=0;
+        for(const item of particleSystem){
+            const m=item.mesh, pos=m.position;
+            if(!m.visible || item.front>.015 || currentPhoto===item || item.alpha<.07){
+                item.dust=null;continue;
+            }
+            if(!item.dust)item.dust=seeds.map(()=>pos.clone());
+            const unit=2*(camera.position.z-pos.z)/(camera.projectionMatrix.elements[5]*innerHeight);
+            const reach=Math.min(15,item.thumbSize*.29);
+            for(let i=0;i<seeds.length && idx<count;i++){
+                const {age,dx,dy,power}=seeds[i], q=item.dust[i];
+                q.lerp(pos,1-Math.exp(-dt/(.024+age*1.16)));
+                const r=unit*reach*(.45+.85*age);
+                const distance=q.distanceTo(pos)/unit;
+                const fade=smooth(3,23,distance)*(1-smooth(70,170,distance));
+                data.setXYZ(idx,q.x+dx*r,q.y+dy*r,q.z);
+                strength.setX(idx++,item.alpha*U.charms.value*power*(1-age*age)*fade*
+                    (.85+.35*Math.sin(clockTime*3+23*i))*(item.empty?1.5:.94));
+            }
+        }
+        geo.setDrawRange(0,idx);
+        data.needsUpdate=strength.needsUpdate=true;
+    };
 }
 
 function makeSky(){
@@ -5552,7 +5679,7 @@ function sparkle(){
     scene.add(photoMeshGroup);
 }
 function listPhotos(){return particleSystem.filter(p=>!p.empty)}
-let chosenHook=null;
+let chosenHook=null,hoverPhoto=null;
 function promptPhoto(hook=null){chosenHook=hook;el('file-input').click()}
 function notice(txt){
     el('sub').textContent=txt;el('sub').style.opacity='1';
@@ -5570,7 +5697,7 @@ function photoBox(item){
 function photoAt(x,y){
     let hit=null,score=Infinity;
     for(const item of particleSystem){
-        if(item.mesh.scale.x<.16)continue;
+        if(item.mesh.scale.x<.16 || item.alpha<.16)continue;
         const b=photoBox(item);
         if(Math.abs(b.z)>1)continue;
         const dx=Math.abs(x-b.x),dy=Math.abs(y-b.y);
@@ -5699,6 +5826,8 @@ function reflow(){
         const lane=(index*.381966+.17)%1;
         p.level=slots===1?0:(lane-.5)*.43;
         p.lean=Math.sin(index*2.4+.6);
+        // 每张照片保持自己的尺寸比例，配合远近变化，不跟着动画随机跳动。
+        p.weight=slots===1?1:.76+.40*(.5+.5*Math.cos(index*2.45+.24));
         p.hasPhotos=photos>0;
         p.reach=.5+.5*Math.sin(index*3.73+.4);
     });
@@ -5708,6 +5837,7 @@ class Photo {
     constructor(group,id,empty){
         this.mesh=group;this.photoId=id;this.empty=empty;this.type='PHOTO';
         this.dest=new THREE.Vector3();this.tint=Math.random()*TAU;this.front=0;this.yaw=0;
+        this.alpha=0;this.attention=0;
     }
     update(dt){
         const m=this.mesh;
@@ -5732,13 +5862,25 @@ class Photo {
         const unit=2*(distance-depth)/(projection*innerHeight);
         this.dest.set((px*(1-front)+dragOffset*front)*unit,2-py*innerHeight*unit,depth);
 
-        const size=this.empty ? (this.hasPhotos?0:25+12*opened) :
+        const pointed=!currentPhoto && (aim.item===this || (hoverPhoto===this && clockTime<freeze));
+        this.attention+=((pointed?1:0)-this.attention)*factor;
+        const proximity=(1+z)*.5;
+        const base=this.empty ? (this.hasPhotos?0:39+9*opened) :
             Math.min(90+20*opened,innerHeight*(.112+.021*opened),innerWidth*.15);
+        const size=base*this.weight*(.62+.48*proximity)*(1+.09*this.attention);
+        // 在树前透出枝叶、转到远侧逐渐淡去，捏合或点开后相纸完全显色。
+        const crossing=1-smooth(.02,.37,Math.abs(x));
+        const veil=(.38+.47*proximity-.19*crossing*proximity*(1-opened))*(1-.28*viewing);
+        const lit=veil+(1-veil)*this.attention;
+        const opacity=lit+(1-lit)*smooth(.08,.92,front);
+
         const halfTree=innerHeight*(4.75+level*15)/(distance*2/projection);
         const back=smooth(-.12*size,.64*size,Math.abs(px)-halfTree);
         const visible=z<0 && !selected ? back+(1-back)*opened : 1;
         const ready=smooth(7.62,8.78,U.phase.value-.28*Math.sin(this.orbit))*(1-smooth(26.95,27.85,U.phase.value));
-        this.thumbSize=size*(.82+.18*z)*visible;
+        this.thumbSize=size;
+        this.alpha+=(opacity*visible-this.alpha)*factor;
+        for(const layer of m.children)layer.material.opacity=this.alpha;
         const small=this.thumbSize/Math.max(this.w,this.h);
         const portrait=innerWidth<innerHeight;
         const maxW=Math.min(innerWidth*(portrait?.55:.36),innerHeight*.52,470);
@@ -5749,7 +5891,7 @@ class Photo {
         const lean=(px/radius)*(.59+.26*this.lean)+.13*Math.cos(a+this.tint);
         const yaw=(facing+lean)*(1-front);
         if(m.scale.x<.01)m.position.copy(this.dest);
-        m.renderOrder=5;
+        m.renderOrder=selected?6:5;
         m.position.lerp(this.dest,factor);
         m.quaternion.identity();
         this.angle=(.128*this.lean+.045*Math.sin(orbitAngle*2+this.tint))*(1-front);
@@ -5760,29 +5902,35 @@ class Photo {
             m.rotateX(.12*Math.cos(this.tint+orbitAngle)*(1-front));
         }
         m.scale.setScalar(m.scale.x+(scale-m.scale.x)*factor);
-        m.visible=m.scale.x>.06;
+        m.visible=m.scale.x>.06 && this.alpha>.015;
     }
 }
 function ornament(texture,id,width,height,empty,hook=null){
     const group=new THREE.Group();
-    function add(geo,mat,z,y=0){
-        const mesh=new THREE.Mesh(geo,mat);mesh.position.set(0,y,z);group.add(mesh);return mesh;
+    // 边框中间镂空，使背景能透过照片；避免三层半透明平面叠成一块白底。
+    function pane(geometry,map,color=0xffffff){
+        const mat=new THREE.MeshBasicMaterial({map,color,transparent:true,depthWrite:false,
+            side:THREE.DoubleSide,toneMapped:false});
+        mat.forceSinglePass=true;
+        const mesh=new THREE.Mesh(geometry,mat);group.add(mesh);
+        return mesh;
     }
-    const gold=new THREE.MeshBasicMaterial({color:0xf1ce89,toneMapped:false});
     if(empty){
-        add(new THREE.TorusGeometry(.505,.027,8,56),gold,0);
-        add(new THREE.CircleGeometry(.49,48),new THREE.MeshBasicMaterial({color:0x1a1114,transparent:true,opacity:.76}),0);
-        const s=new THREE.Shape();
-        for(let i=0;i<10;i++){
-            const a=i*Math.PI/5+Math.PI/2,r=i%2?.14:.32;
-            if(!i)s.moveTo(0,r);else s.lineTo(r*Math.cos(a),r*Math.sin(a))
-        }
-        s.closePath();add(new THREE.ShapeGeometry(s),gold,.02)
+        pane(new THREE.PlaneGeometry(1.23,1.23),starGlass);
     }else{
-        const rim=new THREE.MeshBasicMaterial({color:0x9e6937,toneMapped:false});
-        add(new THREE.BoxGeometry(width+.155,height+.155,.045),[rim,rim,rim,rim,gold,rim],-.0225);
-        add(new THREE.PlaneGeometry(width+.115,height+.115),new THREE.MeshBasicMaterial({color:0xfff2d9,toneMapped:false}),.012);
-        add(new THREE.PlaneGeometry(width,height),new THREE.MeshBasicMaterial({map:texture,toneMapped:false}),.03)
+        const rail=(outer,inner,color)=>{
+            const rect=(path,t)=>{
+                const x=width/2+t,y=height/2+t;
+                path.moveTo(-x,-y);path.lineTo(x,-y);path.lineTo(x,y);path.lineTo(-x,y);path.closePath();
+                return path;
+            };
+            const outline=rect(new THREE.Shape(),outer);
+            outline.holes.push(rect(new THREE.Path(),inner));
+            pane(new THREE.ShapeGeometry(outline),null,color);
+        };
+        rail(.0775,.0575,0xefc97c);
+        rail(.0575,0,0xfff4dc);
+        pane(new THREE.PlaneGeometry(width,height),texture);
     }
     group.scale.setScalar(.001);photoMeshGroup.add(group);
     const item=new Photo(group,id,empty);
@@ -5872,6 +6020,7 @@ function animate(){
     rotateAlbum(dt);
     particleSystem.forEach(p=>p.update(dt));
     moveCharms(t);
+    moveWake(dt);
     drawAim();
     renderer.render(scene,camera)
 }
@@ -6081,7 +6230,7 @@ function animate(){
             const radius=Math.max(38,Math.min(68,innerHeight*.074));
             let best=null,score=Infinity,bx=0,by=0,diameter=0;
             for(const p of particleSystem){
-                if(p.empty || p.mesh.scale.x<.23)continue;
+                if(p.empty || p.mesh.scale.x<.23 || p.alpha<.16)continue;
                 const v=p.mesh.getWorldPosition(aim.pos).project(camera);
                 if(Math.abs(v.z)>1||Math.abs(v.x)>1||Math.abs(v.y)>1)continue;
                 const px=(v.x+1)*innerWidth*.5,py=(1-v.y)*innerHeight*.5;
