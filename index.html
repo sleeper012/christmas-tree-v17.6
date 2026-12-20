@@ -236,6 +236,10 @@ body.scene-on :is(#ui-layer,#canvas-container,#title-container,#dock,#sub,#rerea
 #light,#backTree{flex:none;color:#55212a;background:#f8e9c7;border:0;border-radius:40px;padding:14px 27px;font-size:14px;letter-spacing:.05em;box-shadow:0 4px 24px #0003}
 #light{margin-top:clamp(12px,3vh,28px)}
 #light span{margin-left:6px}
+#nowPlaying{position:absolute;right:0;top:calc(100% + 7px);color:#ffebcde0;font:400 11px/1.3 -apple-system,BlinkMacSystemFont,sans-serif;font-variant-numeric:tabular-nums;display:flex;gap:7px;align-items:center;pointer-events:none;white-space:nowrap;text-shadow:0 1px 4px #0009}
+#track-short{max-width:26vw;text-overflow:ellipsis;overflow:hidden}
+#track-name{overflow-wrap:anywhere}
+#track-seek{display:block;width:100%;margin:4px 0;accent-color:#f6ddb1}
 #utilities,#dock{position:fixed;display:flex;align-items:center;gap:9px}
 #utilities{right:clamp(15px,3vw,40px);top:calc(20px + env(safe-area-inset-top));z-index:130}
 #utilities button,#dock,#fs-btn,#backTree{background:#21212388;color:#f5f5f7;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid #ffffff23;box-shadow:inset 0 1px 0 #ffffff09,0 3px 24px #0002}
@@ -257,7 +261,7 @@ body.focused #dock{visibility:hidden;pointer-events:none}
 #photoStage{position:absolute;inset:0;pointer-events:none}
 #photoNav{position:absolute;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;padding:4px;background:#212123bb;border:1px solid #ffffff26;border-radius:40px;backdrop-filter:blur(18px)}
 #photoNav button{width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;background:none;color:#fff;border-radius:50%}
-#photoNav button[hidden],#photoNav output[hidden]{display:none}
+#restore-track[hidden],#photoNav button[hidden],#photoNav output[hidden]{display:none}
 #photoNav button:hover{background:#ffffff16}
 #photoNav button:focus-visible{outline:1px solid #ffe6b6;outline-offset:-4px}
 #photoNav button.waved{background:#fff1cd44;color:#fff3cd}
@@ -367,7 +371,9 @@ body.focused #title-container{pointer-events:none}
     <button id="light">点亮圣诞树 <span>✧</span></button>
   </article>
 </div>
+<audio id="christmas-music" src="./christmas-star.mp3" loop preload="auto" playsinline></audio>
 <div id="utilities">
+  <div id="nowPlaying"><span id="track-short">圣诞星</span><span id="track-time">0:00</span></div>
   <button id="reread" title="重读来信" aria-label="重读来信"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M3 6l9 7 9-7"/></svg></button>
   <button id="sound" aria-label="音乐" title="音乐"><svg viewBox="0 0 24 24"><path d="M4 10v4m4-8v12m4-15v18m4-14v10m4-7v4"/><path class="slash" d="M2 2l20 20"/></svg></button>
 </div>
@@ -483,7 +489,7 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
  --><div id="loader"><div class="spinner"></div><div class="loader-text">正在点亮圣诞树</div></div><div id="canvas-container"></div><div id="title-container"><h1 id="display-line1" class="title-line">Merry</h1><h1 id="display-line2" class="title-line">Christmas</h1></div><div id="ui-layer"><div id="top-right-controls"><button class="elegant-btn glass-panel" id="fs-btn" onclick="toggleFullScreen()" style="padding: 6px 12px;">⛶ 全屏显示</button><button class="elegant-btn glass-panel" id="toggle-ui-btn" onclick="toggleUI()" style="padding: 6px 12px;">👁 隐藏界面</button></div><div id="left-sidebar"><div class="top-left-panel glass-panel"><div class="ui-title-main">场景定制</div>
-                <div class="ui-title-sub">祝福语录</div><div class="control-row"><input type="text" id="input-line1" class="input-glass" placeholder="第一行文字" oninput="updateTextConfig()"><input type="text" id="input-line2" class="input-glass" placeholder="第二行文字" oninput="updateTextConfig()" style="margin-top:2px;"></div><div class="ui-title-sub">字体风格</div><select id="font-select" class="input-glass" onchange="updateTextConfig()"><option value="style1">书法韵味</option><option value="style2">古典衬线</option><option value="style3">优雅手写</option><option value="style4">艺术线条</option><option value="style5">复古重磅</option></select><div class="control-row"><div class="ui-title-sub" style="margin-top:6px;">大小 & 颜色</div><div style="display:flex; gap:8px; align-items:center;"><input type="range" min="50" max="250" value="100" id="slider-fontsize" oninput="updateTextConfig()"><input type="color" id="color-picker" value="#f5e3e5" oninput="updateTextConfig()" style="width:30px; height:20px; border:none;"></div></div><div class="ui-title-sub" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:6px; margin-top:6px;">背景音乐</div><div style="display:flex; gap:8px; margin-bottom:4px;"><button class="elegant-btn" onclick="toggleMusicPlay()" id="play-btn" style="flex:2; font-size:14px;">⏯</button><button class="elegant-btn" onclick="replayMusic()" style="flex:1; font-size:14px;">⟲</button></div><div class="control-row"><span class="control-label" style="text-align:center;">音量调节</span><input type="range" min="0" max="100" value="50" id="slider-volume" oninput="updateVolume(this.value)"></div><div class="ui-title-sub" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:6px; margin-top:6px;">粒子控制</div><div class="particle-scroll-container"><div class="control-row"><label class="control-label" for="slider-silk">星光丝带</label><input type="range" min="0" max="160" value="100" step="5" id="slider-silk"></div><div class="control-row"><label class="control-label" for="slider-charms">雪花与挂球</label><input type="range" min="0" max="160" value="100" step="5" id="slider-charms"></div><div class="control-row"><span class="control-label">装饰密度 (树)</span><input type="range" min="500" max="3000" value="2050" id="slider-tree"></div><div class="control-row"><span class="control-label">星尘密度 (背景)</span><input type="range" min="500" max="5000" value="2500" id="slider-dust"></div><div class="control-row"><label class="control-label" for="slider-snow-count">雪花数量</label><input type="range" min="0" max="3000" step="100" value="900" id="slider-snow-count" oninput="updateSnowSettings()"></div><div class="control-row"><label class="control-label" for="slider-snow-size">雪花大小</label><input type="range" min="0.05" max="0.3" step="0.01" value="0.09" id="slider-snow-size" oninput="updateSnowSettings()"></div><div class="control-row"><label class="control-label" for="slider-snow-speed">下落速度</label><input type="range" min="1.0" max="8.0" step="0.5" value="2" id="slider-snow-speed" oninput="updateSnowSpeed(this.value)"></div></div><button class="elegant-btn" style="width:100%; margin-top:8px;" onclick="applyParticleSettings()">⚡ 重置场景</button></div><div class="top-left-panel glass-panel"><div class="ui-title-main">交互中控</div><div class="ui-title-sub">形态切换</div><div class="interaction-grid"><button class="elegant-btn" style="flex:1;" onclick="setMode('TREE')">聚合 (Space)</button><button class="elegant-btn" style="flex:1;" onclick="setMode('SCATTER')">散开 (Z)</button></div><button class="elegant-btn" style="width:100%;" onclick="triggerPhotoGrab()">抓取照片 (X)</button><div class="control-row" style="margin-top:8px;"><span class="control-label">旋转速度 (散开)</span><input type="range" min="0.1" max="5.0" step="0.1" value="1.4" oninput="updateRotationSpeed(this.value)"></div><div class="direction-pad"><div></div><div class="dir-btn" onmousedown="startRotate('up')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▲</div><div></div><div class="dir-btn" onmousedown="startRotate('left')" onmouseup="stopRotate()" onmouseleave="stopRotate()">◀</div><div class="dir-btn" onclick="resetRotation()" style="font-size:10px;">●</div><div class="dir-btn" onmousedown="startRotate('right')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▶</div><div></div><div class="dir-btn" onmousedown="startRotate('down')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▼</div><div></div></div></div></div><div class="bottom-left-panel glass-panel"><div class="ui-title-main" style="font-size:12px; margin-bottom:5px;">资源管理</div><label class="elegant-btn"> + 上传照片 <input type="file" id="file-input" multiple accept="image/*"> </label><button class="elegant-btn" onclick="openDeleteManager()">▣ 管理照片</button><label class="elegant-btn" id="music-upload-label"> ♫ 背景音乐 <input type="file" id="music-input" accept=".mp3,audio/mpeg"> </label><button class="elegant-btn" id="toggle-cam-btn" onclick="toggleCameraDisplay()">开启手势</button></div></div><div id="gesture-hint">正在初始化系统...</div><div id="webcam-wrapper" class="camera-hidden"><canvas id="webcam-canvas" width="320" height="240"></canvas><div id="cam-status"></div><div id="cam-msg">摄像头未启动</div><button id="cam-retry" class="cam-retry" title="重试摄像头">重试</button></div><video id="webcam-video" autoplay playsinline muted style="display:none"></video><div id="delete-manager" class="hidden"><div class="manager-title">照片库管理</div><div id="photo-grid"></div><div class="manager-actions"><button class="elegant-btn btn-red glass-panel" onclick="clearAllPhotos()" style="padding: 8px 20px;">清空所有</button><button class="elegant-btn glass-panel" onclick="closeDeleteManager()" style="padding: 8px 20px;">关闭</button></div></div><div id="mobile-bar">
+                <div class="ui-title-sub">祝福语录</div><div class="control-row"><input type="text" id="input-line1" class="input-glass" placeholder="第一行文字" oninput="updateTextConfig()"><input type="text" id="input-line2" class="input-glass" placeholder="第二行文字" oninput="updateTextConfig()" style="margin-top:2px;"></div><div class="ui-title-sub">字体风格</div><select id="font-select" class="input-glass" onchange="updateTextConfig()"><option value="style1">书法韵味</option><option value="style2">古典衬线</option><option value="style3">优雅手写</option><option value="style4">艺术线条</option><option value="style5">复古重磅</option></select><div class="control-row"><div class="ui-title-sub" style="margin-top:6px;">大小 & 颜色</div><div style="display:flex; gap:8px; align-items:center;"><input type="range" min="50" max="250" value="100" id="slider-fontsize" oninput="updateTextConfig()"><input type="color" id="color-picker" value="#f5e3e5" oninput="updateTextConfig()" style="width:30px; height:20px; border:none;"></div></div><div class="ui-title-sub" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:6px; margin-top:6px;"><span id="track-name">圣诞星 · 周杰伦、杨瑞代</span></div><div style="display:flex; gap:8px; margin-bottom:4px;"><button class="elegant-btn" onclick="toggleMusicPlay()" id="play-btn" aria-label="播放音乐" style="flex:2; font-size:14px;">⏯</button><button class="elegant-btn" onclick="replayMusic()" aria-label="重新播放" style="flex:1; font-size:14px;">⟲</button></div><input type="range" min="0" max="183" value="0" step="0.1" id="track-seek" aria-label="播放进度"><button type="button" class="elegant-btn" id="restore-track" hidden>恢复《圣诞星》</button><div class="control-row"><span class="control-label" style="text-align:center;">音量调节</span><input type="range" min="0" max="100" value="50" id="slider-volume" oninput="updateVolume(this.value)"></div><div class="ui-title-sub" style="border-top:1px solid rgba(255,255,255,0.05); padding-top:6px; margin-top:6px;">粒子控制</div><div class="particle-scroll-container"><div class="control-row"><label class="control-label" for="slider-silk">星光丝带</label><input type="range" min="0" max="160" value="100" step="5" id="slider-silk"></div><div class="control-row"><label class="control-label" for="slider-charms">雪花与挂球</label><input type="range" min="0" max="160" value="100" step="5" id="slider-charms"></div><div class="control-row"><span class="control-label">装饰密度 (树)</span><input type="range" min="500" max="3000" value="2050" id="slider-tree"></div><div class="control-row"><span class="control-label">星尘密度 (背景)</span><input type="range" min="500" max="5000" value="2500" id="slider-dust"></div><div class="control-row"><label class="control-label" for="slider-snow-count">雪花数量</label><input type="range" min="0" max="3000" step="100" value="900" id="slider-snow-count" oninput="updateSnowSettings()"></div><div class="control-row"><label class="control-label" for="slider-snow-size">雪花大小</label><input type="range" min="0.05" max="0.3" step="0.01" value="0.09" id="slider-snow-size" oninput="updateSnowSettings()"></div><div class="control-row"><label class="control-label" for="slider-snow-speed">下落速度</label><input type="range" min="1.0" max="8.0" step="0.5" value="2" id="slider-snow-speed" oninput="updateSnowSpeed(this.value)"></div></div><button class="elegant-btn" style="width:100%; margin-top:8px;" onclick="applyParticleSettings()">⚡ 重置场景</button></div><div class="top-left-panel glass-panel"><div class="ui-title-main">交互中控</div><div class="ui-title-sub">形态切换</div><div class="interaction-grid"><button class="elegant-btn" style="flex:1;" onclick="setMode('TREE')">聚合 (Space)</button><button class="elegant-btn" style="flex:1;" onclick="setMode('SCATTER')">散开 (Z)</button></div><button class="elegant-btn" style="width:100%;" onclick="triggerPhotoGrab()">抓取照片 (X)</button><div class="control-row" style="margin-top:8px;"><span class="control-label">旋转速度 (散开)</span><input type="range" min="0.1" max="5.0" step="0.1" value="1.4" oninput="updateRotationSpeed(this.value)"></div><div class="direction-pad"><div></div><div class="dir-btn" onmousedown="startRotate('up')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▲</div><div></div><div class="dir-btn" onmousedown="startRotate('left')" onmouseup="stopRotate()" onmouseleave="stopRotate()">◀</div><div class="dir-btn" onclick="resetRotation()" style="font-size:10px;">●</div><div class="dir-btn" onmousedown="startRotate('right')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▶</div><div></div><div class="dir-btn" onmousedown="startRotate('down')" onmouseup="stopRotate()" onmouseleave="stopRotate()">▼</div><div></div></div></div></div><div class="bottom-left-panel glass-panel"><div class="ui-title-main" style="font-size:12px; margin-bottom:5px;">资源管理</div><label class="elegant-btn"> + 上传照片 <input type="file" id="file-input" multiple accept="image/*"> </label><button class="elegant-btn" onclick="openDeleteManager()">▣ 管理照片</button><label class="elegant-btn" id="music-upload-label"> ♫ 更换音乐 <input type="file" id="music-input" accept=".mp3,audio/mpeg"> </label><button class="elegant-btn" id="toggle-cam-btn" onclick="toggleCameraDisplay()">开启手势</button></div></div><div id="gesture-hint">正在初始化系统...</div><div id="webcam-wrapper" class="camera-hidden"><canvas id="webcam-canvas" width="320" height="240"></canvas><div id="cam-status"></div><div id="cam-msg">摄像头未启动</div><button id="cam-retry" class="cam-retry" title="重试摄像头">重试</button></div><video id="webcam-video" autoplay playsinline muted style="display:none"></video><div id="delete-manager" class="hidden"><div class="manager-title">照片库管理</div><div id="photo-grid"></div><div class="manager-actions"><button class="elegant-btn btn-red glass-panel" onclick="clearAllPhotos()" style="padding: 8px 20px;">清空所有</button><button class="elegant-btn glass-panel" onclick="closeDeleteManager()" style="padding: 8px 20px;">关闭</button></div></div><div id="mobile-bar">
             <button class="mbtn" id="mb-tree"><b>🎄</b><span>聚合</span></button>
             <button class="mbtn" id="mb-scatter"><b>✨</b><span>散开</span></button>
             <button class="mbtn" id="mb-grab"><b>🖼</b><span>抓图</span></button>
@@ -4714,11 +4720,10 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
         function loadPhotosFromDB(){if(EXPORTED_DATA) return Promise.resolve(EXPORTED_DATA.photos || []); if(!db)return Promise.resolve([]); return new Promise(r=>{db.transaction('photos',"readonly").objectStore('photos').getAll().onsuccess=e=>r(e.target.result)});}
         function deletePhotoFromDB(i){if(db)db.transaction('photos',"readwrite").objectStore('photos').delete(i);}
         function clearPhotosDB(){if(db)db.transaction('photos',"readwrite").objectStore('photos').clear();}
-        function saveMusicToDB(b){if(!db)return;const t=db.transaction('music',"readwrite");t.objectStore('music').put({id:'bgm',data:b});}
-        function loadMusicFromDB(){if(EXPORTED_DATA && EXPORTED_DATA.music) return Promise.resolve(dataURLtoBlob(EXPORTED_DATA.music)); if(!db)return Promise.resolve(null);return new Promise(r=>{db.transaction('music',"readonly").objectStore('music').get('bgm').onsuccess=e=>r(e.target.result?e.target.result.data:null)});}
         function dataURLtoBlob(dataurl) { var arr = dataurl.split(','), mime = arr[0].match(/:(.*?);/)[1], bstr = atob(arr[1]), n = bstr.length, u8arr = new Uint8Array(n); while(n--){ u8arr[n] = bstr.charCodeAt(n); } return new Blob([u8arr], {type:mime}); }
 
-        let scene, camera, renderer, composer, mainGroup, particleSystem=[], photoMeshGroup=new THREE.Group(), snowInstancedMesh, snowDummy=new THREE.Object3D(), snowData=[], clock=new THREE.Clock(), handLandmarker, videoElement, caneTexture, bgmAudio=new Audio(); bgmAudio.loop=true; let isMusicPlaying=false;
+        let scene, camera, renderer, composer, mainGroup, particleSystem=[], photoMeshGroup=new THREE.Group(), snowInstancedMesh, snowDummy=new THREE.Object3D(), snowData=[], clock=new THREE.Clock(), handLandmarker, videoElement, caneTexture, bgmAudio=document.getElementById('christmas-music');
+        const defaultTrack=bgmAudio.getAttribute('src');
 
         async function init() {
             if (EXPORTED_DATA) {
@@ -4737,8 +4742,6 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
             try {
                 await initDB();
                 photos.push(...await loadPhotosFromDB());
-                const ms=await loadMusicFromDB();
-                if(ms){ bgmAudio.src=URL.createObjectURL(ms); updatePlayBtnUI(false); }
             } catch(e){console.warn(e);}
             createDefaultPhotos();
             photos.forEach(photo=>createPhotoTexture(photo.data,photo.id));
@@ -4769,54 +4772,59 @@ const DB_NAME = "GrandTreeDB_v17_Clean";
         window.updateTextConfig=()=> { const k=document.getElementById('font-select').value, l1=document.getElementById('input-line1').value, l2=document.getElementById('input-line2').value, s=document.getElementById('slider-fontsize').value, c=document.getElementById('color-picker').value; try{localStorage.setItem('v16_text_config',JSON.stringify({fontKey:k,line1:l1,line2:l2,size:s,color:c}));}catch(e){console.warn(e);} applyTextConfig(k,l1,l2,s,c); };
         function applyTextConfig(k,l1,l2,s,c) { const st=FONT_STYLES[k]||FONT_STYLES['style1']; const t1=document.getElementById('display-line1'), t2=document.getElementById('display-line2'), ct=document.getElementById('title-container'); ct.style.fontFamily=st.font; t1.innerText=l1; t2.innerText=l2; t1.style.letterSpacing=st.spacing; t2.style.letterSpacing=st.spacing; t1.style.textShadow=st.shadow; t2.style.textShadow=st.shadow; t1.style.textTransform=st.transform; t2.style.textTransform=st.transform; t1.style.color=c; t2.style.color=c; const fk=Math.min(innerWidth*.00084,0.52,innerHeight*.00056); t1.style.fontSize=(fk*s)+"px"; t2.style.fontSize=(fk*s)+"px"; }
 
-let audioCtx,master,beat=0,nextNote=0,loopTimer;
-const score=[76,0,79,83,81,0,79,74, 72,76,79,0,74,0,71,0,
-             69,72,76,81,79,0,76,72, 74,0,78,81,83,0,0,0,
-             79,83,86,0,84,83,79,0, 76,79,81,0,74,76,71,0,
-             72,0,76,79,78,74,71,0, 67,71,74,79,0,0,0,0];
-function bell(note,when,level){
-    for(const [ratio,amount,decay] of [[1,1,2.65],[2.006,.32,.74],[4.17,.095,.28]]){
-        const osc=audioCtx.createOscillator(),env=audioCtx.createGain();
-        osc.frequency.value=440*2**((note-69)/12)*ratio;
-        env.gain.setValueAtTime(.00001,when);
-        env.gain.exponentialRampToValueAtTime(level*amount,when+.012);
-        env.gain.exponentialRampToValueAtTime(.00001,when+decay);
-        osc.connect(env);env.connect(master);osc.start(when);osc.stop(when+decay+.04)
-    }
+// 只从随文件附带的 MP3 启动。手动换曲仅在本次打开期间生效。
+function updatePlayBtnUI(){
+    const playing=!bgmAudio.paused && !bgmAudio.ended && !bgmAudio.error;
+    el('play-btn').textContent=playing?'Ⅱ':'▷';
+    el('sound').classList.toggle('playing',playing);
+    for(const id of ['play-btn','sound'])el(id).setAttribute('aria-label',playing?'暂停音乐':'播放音乐');
 }
-function musicLoop(){
-    if(!isMusicPlaying||bgmAudio.src)return;
-    if(nextNote<audioCtx.currentTime)nextNote=audioCtx.currentTime+.04;
-    while(nextNote<audioCtx.currentTime+.5){
-        const n=score[beat%64];
-        if(n)bell(n,nextNote,.108);
-        if(beat%4===0)bell([48,52,43,47,45,48,50,54,52,55,48,52,45,50,43,55][(beat>>2)%16],nextNote,.074);
-        nextNote+=.4167;beat++
-    }
+function updateProgress(){
+    if(bgmAudio.error)return;
+    const seconds=Math.floor(bgmAudio.currentTime);
+    el('track-time').textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+    const range=el('track-seek');
+    if(Number.isFinite(bgmAudio.duration))range.max=bgmAudio.duration;
+    if(!range.matches(':active'))range.value=bgmAudio.currentTime;
 }
-function updatePlayBtnUI(p){
-    isMusicPlaying=p;el('play-btn').textContent=p?'Ⅱ':'▷';
-    el('sound').classList.toggle('playing',p);
-    el('sound').setAttribute('aria-label',p?'暂停音乐':'播放音乐')
+function musicError(){
+    updatePlayBtnUI();
+    el('track-time').textContent='未能播放，点击重试';
 }
-function pauseMusic(){
-    clearInterval(loopTimer);bgmAudio.pause();audioCtx?.suspend();updatePlayBtnUI(false)
+function pauseMusic(){bgmAudio.pause();updatePlayBtnUI()}
+function setTrack(file){
+    pauseMusic();
+    if(bgmAudio.src.startsWith('blob:'))URL.revokeObjectURL(bgmAudio.src);
+    bgmAudio.src=file?URL.createObjectURL(file):defaultTrack;
+    const title=file?.name?.replace(/\.[^.]+$/,'')||'圣诞星';
+    el('track-short').textContent=title;
+    el('track-name').textContent=file?title:'圣诞星 · 周杰伦、杨瑞代';
+    el('restore-track').hidden=!file;
+    updateProgress();
+    toggleMusicPlay();
 }
+for(const event of ['playing','pause','ended'])bgmAudio.addEventListener(event,updatePlayBtnUI);
+for(const event of ['timeupdate','loadedmetadata','seeked'])bgmAudio.addEventListener(event,updateProgress);
+bgmAudio.addEventListener('error',musicError);
+document.getElementById('track-seek').addEventListener('input',e=>{
+    if(Number.isFinite(bgmAudio.duration))bgmAudio.currentTime=+e.target.value;
+});
 window.toggleMusicPlay=async()=>{
-    if(isMusicPlaying){pauseMusic();return}
+    if(!bgmAudio.paused){pauseMusic();return}
     try{
-        if(bgmAudio.src){await bgmAudio.play();updatePlayBtnUI(true);return}
-        if(!audioCtx){
-            audioCtx=new (window.AudioContext||window.webkitAudioContext)();
-            master=audioCtx.createGain();master.connect(audioCtx.destination);
-            master.gain.value=+el('slider-volume').value/100;
-        }
-        await audioCtx.resume();updatePlayBtnUI(true);
-        musicLoop();clearInterval(loopTimer);loopTimer=setInterval(musicLoop,160)
-    }catch(e){updatePlayBtnUI(false);notice('音频未能播放，请重新选曲')}
+        if(bgmAudio.error)bgmAudio.load();
+        if(bgmAudio.readyState<3)el('track-time').textContent='加载中';
+        await bgmAudio.play();
+        updatePlayBtnUI();
+        updateProgress();
+    }catch(e){if(e.name!=='AbortError')musicError()}
 };
-window.replayMusic=()=>{pauseMusic();beat=0;nextNote=0;bgmAudio.currentTime=0;toggleMusicPlay()};
-window.updateVolume=v=>{bgmAudio.volume=v/100;if(master)master.gain.value=v/100};
+window.replayMusic=()=>{
+    bgmAudio.currentTime=0;
+    if(bgmAudio.paused)toggleMusicPlay();
+};
+window.updateVolume=v=>{bgmAudio.volume=v/100};
+
 function mailScene(){
     const snow=el('flakes'),ctx=snow.getContext('2d');
     const pts=Array.from({length:IS_MOBILE?360:620},()=>[Math.random(),Math.random(),Math.random()**3,Math.random()*60]);
@@ -4837,7 +4845,7 @@ function mailScene(){
     }
     drift(0);
     el('envelope').onclick=()=>{
-        if(!isMusicPlaying)toggleMusicPlay();
+        if(bgmAudio.paused)toggleMusicPlay();
         el('welcome').classList.add('opened');
         el('letter').inert=false;el('envelope').disabled=true;
         setTimeout(()=>{if(!show)el('light').focus({preventScroll:true})},1400)
@@ -6259,7 +6267,12 @@ function animate(){
                 });
                 e.target.value='';
             });
-            document.getElementById('music-input').addEventListener('change',e=>{const f=e.target.files[0];if(f){pauseMusic();saveMusicToDB(f);bgmAudio.src=URL.createObjectURL(f);bgmAudio.play().then(()=>{isMusicPlaying=true;updatePlayBtnUI(true)}).catch(console.error)}});
+            el('music-input').addEventListener('change',e=>{
+                const file=e.target.files[0];
+                if(file)setTrack(file);
+                e.target.value='';
+            });
+            el('restore-track').onclick=()=>setTrack(null);
 
             // 键盘交互
 window.addEventListener('keydown', (e) => {
